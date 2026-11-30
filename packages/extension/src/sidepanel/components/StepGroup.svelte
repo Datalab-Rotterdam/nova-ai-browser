@@ -1,9 +1,10 @@
 <script lang="ts">
     /**
      * Consecutive steps (thinking, tool calls) of an answer, folded into one line that says what
-     * Nova is doing, or did; it opens to the separate steps. Ported from nova-ai-vscode's
-     * webview/src/chat/StepGroup.svelte.
+     * Nova is doing, or did; it opens to the separate steps. Same as Nova AI Desktop's StepGroup.
      */
+    import Icon from '$lib/client-lib/components/icons/Icon.svelte';
+    import { t } from '$lib/i18n/index.svelte';
     import { isStepActive, stepsLine, type ConversationEntry } from '../steps';
     import ThinkingStep from './ThinkingStep.svelte';
     import ToolCard from './ToolCard.svelte';
@@ -19,19 +20,18 @@
     let open = $state(false);
     const failed = $derived(group.failed > 0);
     const line = $derived(stepsLine(group.steps, running));
-    const count = $derived(`${group.steps.length} ${group.steps.length === 1 ? 'step' : 'steps'}`);
+    const count = $derived(t.steps.count(group.steps.length));
 </script>
 
-<div class="group" class:failed>
+<div class="group" class:open>
     <button class="summary" aria-expanded={open} aria-label={`${line} (${count})`} onclick={() => (open = !open)}>
-        <span class="status" aria-hidden="true">
-            {#if running}<span class="codicon codicon-loading codicon-modifier-spin"></span>
-            {:else if failed}<span class="codicon codicon-warning"></span>
-            {:else}<span class="codicon codicon-check"></span>{/if}
+        <span class="status" class:failed aria-hidden="true">
+            {#if running}<span class="nova-spinner"></span>
+            {:else}<Icon icon={failed ? 'exclamation-circle' : 'check2'} />{/if}
         </span>
-        <span class="line" class:working={running}>{line}</span>
+        <span class="line" class:nova-working={running}>{line}</span>
         <span class="count">{count}</span>
-        <span class={`codicon codicon-chevron-${open ? 'up' : 'down'} chevron`} aria-hidden="true"></span>
+        <span class="chevron"><Icon icon={open ? 'chevron-up' : 'chevron-down'} /></span>
     </button>
     {#if open}
         <div class="body">
@@ -54,38 +54,33 @@
   .summary {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 0.45rem;
     width: 100%;
     min-width: 0;
-    padding: 2px 0;
+    padding: 0.15rem 0;
     border: 0;
     background: none;
-    color: var(--nova-muted);
+    color: var(--color-text-muted);
     font: inherit;
-    font-size: 0.92em;
+    font-size: 0.82rem;
     text-align: left;
     cursor: pointer;
 
     &:hover,
     &:focus-visible {
-      color: var(--nova-fg);
-    }
-
-    &:focus-visible {
-      outline: 1px solid var(--nova-focus);
-      outline-offset: 1px;
+      color: var(--color-text-primary);
     }
   }
 
   .status {
     display: grid;
     place-items: center;
-    width: 16px;
+    width: 0.9rem;
     flex: none;
-    color: var(--nova-success);
+    color: var(--color-success);
 
-    .group.failed & {
-      color: var(--nova-warning);
+    &.failed {
+      color: var(--color-warning);
     }
   }
 
@@ -98,62 +93,34 @@
 
   .count {
     flex: none;
-    padding: 0 6px;
+    padding: 0 0.4rem;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--nova-fg) 8%, transparent);
-    font-size: 0.85em;
+    background: color-mix(in srgb, var(--color-text-primary) 7%, transparent);
+    font-size: 0.72rem;
   }
 
   .chevron {
+    display: grid;
     flex: none;
-    margin-left: auto;
+    font-size: 0.7rem;
     opacity: 0;
   }
 
   .summary:hover .chevron,
   .summary:focus-visible .chevron,
-  .summary[aria-expanded='true'] .chevron {
+  .open .chevron {
     opacity: 1;
   }
 
   .body {
     display: grid;
-    gap: 6px;
-    margin: 4px 0 6px 6px;
-    padding: 2px 0 2px 12px;
-    border-left: 2px solid var(--nova-subtle-border);
-  }
-
-  /* A light sweep over the label while Nova works. */
-  .working {
-    background: linear-gradient(
-        90deg,
-        var(--nova-muted) 0%,
-        var(--nova-muted) 40%,
-        var(--nova-fg) 50%,
-        var(--nova-muted) 60%,
-        var(--nova-muted) 100%
-    );
-    background-size: 200% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: nova-shimmer 1.8s linear infinite;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .working {
-      background: none;
-      color: inherit;
-    }
+    gap: 0.1rem;
+    margin: 0.15rem 0 0.4rem 0.4rem;
+    padding: 0.1rem 0 0.1rem 0.85rem;
+    border-left: 2px solid var(--color-border-primary);
   }
 
   @media (forced-colors: active) {
-    .working {
-      background: none;
-      color: CanvasText;
-    }
-
     .count {
       border: 1px solid CanvasText;
     }

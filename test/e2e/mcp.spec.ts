@@ -13,7 +13,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import type { Server } from 'node:http';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hostInfoIn, removeTree } from './cleanup';
@@ -76,7 +76,7 @@ test.beforeAll(async () => {
         headless: !process.env.NOVA_E2E_HEADED,
         viewport: null,
         env,
-        args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`, '--window-size=1280,900']
+        args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`, '--lang=en-US', '--window-size=1280,900']
     });
     if (!context.serviceWorkers().length) await context.waitForEvent('serviceworker');
 
@@ -116,13 +116,14 @@ test('a new agent must be approved by the user, then each new site', async () =>
     const first = stdio.callTool({ name: 'tabs_context', arguments: {} }) as Promise<CallResult>;
     expect(await answerPopup('Allow')).toMatch(/nova-e2e wants to use your browser/);
     const tabs = JSON.parse(text(await first));
-    // Nova works in a new empty tab of its own.
-    expect(tabs.tabs.map((tab: { url: string }) => tab.url)).toEqual(['about:blank']);
-    const tabId = tabs.tabs[0].tabId;
+    // Nova opens no empty tab up front: the agent opens the site it needs.
+    expect(tabs.tabs).toEqual([]);
 
-    const opened = stdio.callTool({ name: 'navigate', arguments: { tabId, url: `${base}/index.html` } }) as Promise<CallResult>;
+    const opened = stdio.callTool({ name: 'tabs_create', arguments: { url: `${base}/index.html` } }) as Promise<CallResult>;
     expect(await answerPopup('Allow')).toContain(`nova-e2e: let Nova use ${base}?`);
-    expect((await opened).isError).toBeFalsy();
+    const created = await opened;
+    expect(created.isError).toBeFalsy();
+    const tabId = JSON.parse(text(created)).tabId as number;
     page = context.pages().find((p) => p.url() === `${base}/index.html`)!;
 
     const tree = text(await stdio.callTool({ name: 'read_page', arguments: { tabId } }) as CallResult);
@@ -136,6 +137,60 @@ test('a new agent must be approved by the user, then each new site', async () =>
 
     const shot = await stdio.callTool({ name: 'computer', arguments: { tabId, action: 'screenshot' } }) as CallResult;
     expect(shot.content.some((block) => block.type === 'image' && (block.data?.length ?? 0) > 1000)).toBe(true);
+});
+
+/** hand_off_task and hand_off_status answer in JSON. */
+async function handOff(args: Record<string, unknown>): Promise<{ handoff: string; status: string }> {
+    const result = await stdio.callTool({ name: 'hand_off_task', arguments: args }) as CallResult;
+    expect(result.isError).toBeFalsy();
+    return JSON.parse(text(result));
+}
+async function handOffStatus(handoff: string): Promise<{ status: string; answer?: string; steps: string[]; updatedAt: number }> {
+    return JSON.parse(text(await stdio.callTool({ name: 'hand_off_status', arguments: { handoff } }) as CallResult));
+}
+
+test('an agent hands a conversation to Nova: a window asks, and Continue opens the side panel with it', async () => {
+    const worker = context.serviceWorkers()[0]!;
+    const pending = () => worker.evaluate(async () => (await chrome.storage.session.get('pendingTask')).pendingTask as { task: string; context?: string } | undefined);
+    const panels = () => worker.evaluate(() => chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL' as chrome.runtime.ContextType] }).then((found) => found.length));
+    const handoffWindow = () => context.waitForEvent('page', (p) => p.url().includes('/src/handoff/'));
+    try {
+        // The agent is approved already (above). No panel is open, so a window asks the user.
+        const asking = handoffWindow();
+        const handed = await handOff({ task: 'Find a good bike', context: 'User: I need a bike for the city.' });
+        expect(handed.status).toBe('waiting');
+        const ask = await asking;
+        await ask.waitForLoadState();
+        await expect(ask.locator('main')).toContainText('nova-e2e hands Nova a task');
+        await expect(ask.locator('main')).toContainText('Find a good bike');
+        expect((await handOffStatus(handed.handoff)).status).toBe('waiting');
+        expect(await pending()).toMatchObject({ task: 'Find a good bike', context: 'User: I need a bike for the city.' });
+
+        // Continue opens the panel (the click is the gesture it needs), and the panel takes the task.
+        // Nova is not connected in this browser: the task waits in the message box, and the agent hears why.
+        await ask.getByRole('button', { name: 'Continue in Nova' }).click();
+        await expect.poll(pending, { timeout: 15_000 }).toBeUndefined();
+        await expect.poll(async () => (await handOffStatus(handed.handoff)).status, { timeout: 15_000 }).toBe('unavailable');
+        expect(await panels()).toBe(1);
+    } finally {
+        // The tests after this one expect questions in popup windows, which an open panel would take.
+        await worker.evaluate(async () => {
+            for (const window of await chrome.windows.getAll({ windowTypes: ['normal'] })) await chrome.sidePanel.close({ windowId: window.id! }).catch(() => undefined);
+        });
+        await expect.poll(panels).toBe(0);
+    }
+
+    // "Not now": the agent hears so, and stops waiting.
+    const asking = handoffWindow();
+    const later = await handOff({ task: 'Find a red bike' });
+    await (await asking).getByRole('button', { name: 'Not now' }).click();
+    await expect.poll(async () => (await handOffStatus(later.handoff)).status).toBe('declined');
+    expect(await pending()).toBeUndefined();
+
+    // Not browser tools: the panel's own agent never sees them.
+    const listed = (await stdio.listTools()).tools.map((tool) => tool.name);
+    expect(listed).not.toContain('hand_off_task');
+    expect(listed).not.toContain('hand_off_status');
 });
 
 test('a pay button asks the user, also for external agents', async () => {
@@ -242,4 +297,47 @@ test('saved chats are mirrored to the host as files', async () => {
 
     await worker.evaluate(() => chrome.storage.local.remove('session:e2e-chat'));
     await waitFor(() => existsSync(file) ? undefined : true, 5_000, 'the session file to be removed');
+});
+
+// Opt-in, as it calls the Nova API (see agent.spec.ts): Nova in the panel really answers.
+const agentKey = process.env.NOVA_API_KEY ?? (existsSync(`${homedir()}/.nova-ai/credentials.json`) ? JSON.parse(readFileSync(`${homedir()}/.nova-ai/credentials.json`, 'utf8')).apiKey : undefined);
+test('a handed-over conversation runs in the panel, the agent follows it to the answer, and a later message goes into the same chat', async () => {
+    test.skip(!process.env.NOVA_E2E_AGENT || !agentKey, 'Set NOVA_E2E_AGENT=1 and a Nova API key to run it.');
+    test.setTimeout(180_000);
+    const worker = context.serviceWorkers()[0]!;
+    // Last, as a new chat in the panel closes the tabs of the one before; after the Stop test,
+    // external agents wait until its block is over.
+    await expect.poll(async () => ((await stdio.callTool({ name: 'tabs_context', arguments: {} })) as CallResult).isError ?? false, { timeout: 40_000, intervals: [2_000] }).toBe(false);
+    // The panel as a page of its own, like agent.spec.ts: it counts as the window's open panel.
+    const panel = await context.newPage();
+    await panel.goto(`chrome-extension://${new URL(worker.url()).host}/src/sidepanel/index.html`);
+    await panel.evaluate(([key, model]) => chrome.storage.local.set({ settings: { apiKey: key, model } }), [agentKey, process.env.NOVA_E2E_MODEL ?? 'gemma4:26b'] as const);
+    await panel.reload();
+    try {
+        const follow = async (handoff: string) => {
+            let report = await handOffStatus(handoff);
+            const deadline = Date.now() + 120_000;
+            while (['waiting', 'running'].includes(report.status) && Date.now() < deadline) {
+                await new Promise((resolve) => setTimeout(resolve, 1_000));
+                report = await handOffStatus(handoff);
+            }
+            return report;
+        };
+        const handed = await handOff({ task: 'Answer with only the word "banana". Do not use any tools.', context: 'User: Let us test the hand-over.' });
+        expect(handed.status).toBe('running');
+        const first = await follow(handed.handoff);
+        expect(first.status).toBe('done');
+        expect(first.answer?.toLowerCase()).toContain('banana');
+
+        const again = await handOff({ task: 'Now answer with only the word "cherry".', handoff: handed.handoff });
+        expect(again.handoff).toBe(handed.handoff);
+        const second = await follow(handed.handoff);
+        expect(second.status).toBe('done');
+        expect(second.answer?.toLowerCase()).toContain('cherry');
+        // One chat in the panel: both messages are in it.
+        await expect(panel.locator('body')).toContainText('banana');
+        await expect(panel.locator('body')).toContainText('cherry');
+    } finally {
+        await panel.close();
+    }
 });

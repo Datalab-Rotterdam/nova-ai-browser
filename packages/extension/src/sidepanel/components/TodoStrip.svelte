@@ -1,5 +1,7 @@
 <script lang="ts">
     // Nova's task list (todo_write). Same strip as nova-ai-vscode's webview/src/chat/TodoStrip.svelte.
+    import Icon from '$lib/client-lib/components/icons/Icon.svelte';
+    import { t } from '$lib/i18n/index.svelte';
     import type { TodoItem } from '../agent/todos';
 
     interface Props {
@@ -14,28 +16,30 @@
     const done = $derived(todos.filter((todo) => todo.status === 'completed').length);
     const current = $derived(todos.find((todo) => todo.status === 'in_progress'));
     const finished = $derived(done === todos.length);
-    const summary = $derived(finished ? 'All tasks done' : current?.content ?? todos.find((todo) => todo.status === 'pending')?.content ?? '');
+    const summary = $derived(finished ? t.panel.todos.allDone : current?.content ?? todos.find((todo) => todo.status === 'pending')?.content ?? '');
 </script>
 
 <!-- A one-line strip above the composer; expands in place (height-capped) so the chat stays visible. -->
-<section class="todos" aria-label="Nova's task list">
+<section class="todos" aria-label={t.panel.todos.label}>
     <div class="bar">
-        <button class="toggle" onclick={() => (expanded = !expanded)} aria-expanded={expanded} title={expanded ? 'Collapse task list' : 'Show all tasks'}>
-            <span class={`codicon codicon-${finished ? 'pass-filled' : running ? 'loading codicon-modifier-spin' : 'checklist'}`} aria-hidden="true"></span>
+        <button class="toggle" onclick={() => (expanded = !expanded)} aria-expanded={expanded} title={expanded ? t.panel.todos.collapse : t.panel.todos.expand}>
+            <span class="lead" class:finished aria-hidden="true">
+                {#if finished}<Icon icon="check-circle-fill" />{:else if running}<span class="nova-spinner"></span>{:else}<Icon icon="list-check" />{/if}
+            </span>
             <span class="count">{done}/{todos.length}</span>
             <span class="summary">{summary}</span>
             <span class="progress" aria-hidden="true"><span style:width={`${(done / Math.max(1, todos.length)) * 100}%`}></span></span>
-            <span class={`codicon codicon-chevron-${expanded ? 'down' : 'up'}`} aria-hidden="true"></span>
+            <Icon icon={expanded ? 'chevron-down' : 'chevron-up'} />
         </button>
-        <button class="close codicon codicon-close" title="Close task list" aria-label="Close task list" onclick={ondismiss}></button>
+        <button class="close" title={t.panel.todos.close} aria-label={t.panel.todos.close} onclick={ondismiss}><Icon icon="x-lg" /></button>
     </div>
 
     {#if expanded}
         <ol>
             {#each todos as todo, index (index)}
                 <li class={todo.status}>
-                    <span class={`codicon codicon-${todo.status === 'completed' ? 'pass' : todo.status === 'in_progress' ? 'circle-filled' : 'circle-large-outline'}`} aria-hidden="true"></span>
-                    <span>{todo.content}<span class="sr-only">{todo.status === 'completed' ? ' (done)' : todo.status === 'in_progress' ? ' (in progress)' : ''}</span></span>
+                    <Icon class="mark" icon={todo.status === 'completed' ? 'check-circle' : todo.status === 'in_progress' ? 'record-circle' : 'circle'} />
+                    <span>{todo.content}<span class="sr-only">{todo.status === 'completed' ? t.panel.todos.done : todo.status === 'in_progress' ? t.panel.todos.inProgress : ''}</span></span>
                 </li>
             {/each}
         </ol>
@@ -45,10 +49,11 @@
 <style lang="scss">
   .todos {
     flex: none;
-    margin: 0 10px 6px;
-    border: 1px solid var(--nova-subtle-border);
-    border-radius: var(--nova-radius-large);
-    background: var(--nova-surface);
+    margin: 0 0 0.5rem;
+    border: 1px solid var(--color-border-primary);
+    border-radius: 0.9rem;
+    background: var(--color-background-secondary);
+    font-size: 0.85rem;
     overflow: hidden;
   }
 
@@ -62,8 +67,8 @@
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 4px 4px 8px;
+    gap: 0.5rem;
+    padding: 0.45rem 0.4rem 0.45rem 0.75rem;
     border: 0;
     background: none;
     color: var(--nova-fg);
@@ -71,18 +76,27 @@
     text-align: left;
     cursor: pointer;
 
-    > .codicon {
+    > :global(.icon) {
       flex: none;
       color: var(--nova-muted);
-    }
-
-    .codicon-pass-filled {
-      color: var(--nova-success);
+      font-size: 0.75rem;
     }
 
     &:focus-visible {
       outline: 1px solid var(--nova-focus);
       outline-offset: -1px;
+    }
+  }
+
+  .lead {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1rem;
+    color: var(--nova-muted);
+
+    &.finished {
+      color: var(--nova-success);
     }
   }
 
@@ -118,11 +132,16 @@
   }
 
   .close {
+    display: grid;
     flex: none;
-    margin-right: 4px;
-    padding: 3px;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    margin-right: 0.3rem;
+    padding: 0;
     border: 0;
-    border-radius: var(--nova-radius);
+    border-radius: 0.4rem;
+    font-size: 0.75rem;
     background: none;
     color: var(--nova-muted);
     cursor: pointer;
@@ -136,21 +155,21 @@
   ol {
     max-height: 30vh;
     margin: 0;
-    padding: 2px 10px 6px;
+    padding: 0.3rem 0.85rem 0.55rem;
     overflow-y: auto;
     list-style: none;
-    border-top: 1px solid var(--nova-subtle-border);
+    border-top: 1px solid var(--color-border-primary);
 
     li {
       display: flex;
       align-items: flex-start;
-      gap: 6px;
-      padding: 2px 0;
+      gap: 0.5rem;
+      padding: 0.15rem 0;
 
-      .codicon {
+      :global(.mark) {
         flex: none;
-        margin-top: 2px;
-        font-size: 13px;
+        margin-top: 0.15rem;
+        font-size: 0.8rem;
         color: var(--nova-muted);
       }
 
@@ -158,16 +177,16 @@
         color: var(--nova-muted);
         text-decoration: line-through;
 
-        .codicon {
+        :global(.mark) {
           color: var(--nova-success);
         }
       }
 
       &.in_progress {
-        font-weight: 600;
+        font-weight: 500;
 
-        .codicon {
-          color: var(--nova-brand-primary);
+        :global(.mark) {
+          color: var(--color-primary);
         }
       }
     }

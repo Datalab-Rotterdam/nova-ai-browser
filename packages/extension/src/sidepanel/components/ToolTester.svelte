@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Icon from '$lib/client-lib/components/icons/Icon.svelte';
     import { TOOL_DEFINITIONS, type ToolResult } from '@datalabrotterdam/nova-ai-browser-protocol';
     import { callTool } from '../../lib/bridge';
     import ToolCard from './ToolCard.svelte';
@@ -58,7 +59,7 @@
 </script>
 
 <form class="tester" onsubmit={run}>
-    <p class="hint"><span class="codicon codicon-beaker" aria-hidden="true"></span>Run browser tools by hand, without a model. Site prompts are skipped here.</p>
+    <p class="hint"><Icon icon="tools" />Run browser tools by hand, without a model. Site prompts are skipped here.</p>
 
     <label for="tool">Tool</label>
     <select id="tool" class="nova-input" value={name} onchange={(e) => pick(e.currentTarget.value)}>
@@ -71,10 +72,10 @@
     <label for="args">Arguments (JSON)</label>
     <textarea id="args" class="nova-input" rows="6" bind:value={argsText} spellcheck="false"></textarea>
     {#if error}
-        <p class="error"><span class="codicon codicon-error" aria-hidden="true"></span>{error}</p>
+        <p class="error"><Icon icon="exclamation-triangle" />{error}</p>
     {/if}
     <button class="nova-button" type="submit" disabled={busy}>
-        {#if busy}<span class="codicon codicon-loading codicon-modifier-spin" aria-hidden="true"></span>Running…{:else}<span class="codicon codicon-play" aria-hidden="true"></span>Run tool{/if}
+        {#if busy}<span class="nova-spinner" aria-hidden="true"></span>Running…{:else}<Icon icon="play-fill" />Run tool{/if}
     </button>
 
     {#if runs.length}
@@ -126,7 +127,7 @@
     background: var(--nova-error-bg);
     overflow-wrap: anywhere;
 
-    .codicon {
+    :global(.icon) {
       color: var(--nova-error);
     }
   }

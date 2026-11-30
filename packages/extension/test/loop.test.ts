@@ -59,6 +59,31 @@ describe('NovaBrowserAgent', () => {
         expect(sink.notice).toHaveBeenCalledWith(expect.stringContaining('context window'));
     });
 
+    it('sends no tools and a chat prompt in chat mode, and the browser tools again after switching back', async () => {
+        const requests: Body[] = [];
+        vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+            requests.push(JSON.parse(String(init.body)) as Body);
+            return sse('Hello!');
+        });
+        let browsing = false;
+        const chat = new NovaBrowserAgent({
+            apiKey: 'k', baseUrl: 'http://nova.test/v1', model: 'm', vision: false, contextWindow: 131_072, maxRounds: 5,
+            runTool: async () => ({ content: [] }),
+            browser: () => browsing
+        });
+
+        await chat.run('Hi', events(), new AbortController().signal);
+        expect(requests[0].tools).toBeUndefined();
+        expect(String(requests[0].messages[0].content)).toContain('plain chat');
+
+        browsing = true;
+        await chat.run('Now open example.com', events(), new AbortController().signal);
+        expect(requests[1].tools?.length).toBeGreaterThan(0);
+        expect(String(requests[1].messages[0].content)).toContain('uses the user\'s Chromium browser');
+        // The chat so far goes along: one conversation, whatever the mode.
+        expect(JSON.stringify(requests[1].messages)).toContain('Hello!');
+    });
+
     it('does not switch to text tool calls for a 400 that is not about tools', async () => {
         server({ status: 400, message: 'messages: invalid role' });
         const sink = events();

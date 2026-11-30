@@ -1,44 +1,21 @@
-/** What tool calls are called in the panel: a tool card's title, detail and icon, and the step group's line. */
+/** What tool calls are called in the panel: a tool step's title, detail and icon, and the step group's line. */
+import type { Icons } from '$lib/client-lib/components/icons/Icon.svelte';
+import { t } from '../../lib/i18n/core';
 
-const TITLES: Record<string, string> = {
-    tabs_context: 'List tabs',
-    tabs_create: 'Open tab',
-    tabs_close: 'Close tab',
-    navigate: 'Navigate',
-    read_page: 'Read page',
-    find: 'Find',
-    form_input: 'Fill in',
-    get_page_text: 'Read text',
-    javascript_tool: 'Run JavaScript',
-    read_console_messages: 'Read console',
-    read_network_requests: 'Read network',
-    resize_window: 'Resize window',
-    wait_for: 'Wait for',
-    extract_table: 'Extract table',
-    highlight: 'Highlight',
-    upload_file: 'Upload'
-};
-
-const ACTIONS: Record<string, string> = {
-    screenshot: 'Screenshot', left_click: 'Click', right_click: 'Right-click', middle_click: 'Middle-click',
-    double_click: 'Double-click', triple_click: 'Triple-click', hover: 'Hover', left_click_drag: 'Drag',
-    type: 'Type', key: 'Press', scroll: 'Scroll', scroll_to: 'Scroll to', zoom: 'Zoom', wait: 'Wait'
-};
-
-const ICONS: Record<string, string> = {
-    tabs_context: 'browser', tabs_create: 'add', tabs_close: 'close', navigate: 'globe', read_page: 'list-tree',
-    find: 'search', form_input: 'edit', get_page_text: 'file-text', javascript_tool: 'terminal',
-    read_console_messages: 'output', read_network_requests: 'radio-tower', resize_window: 'screen-full',
-    wait_for: 'watch', extract_table: 'table', highlight: 'eye', upload_file: 'cloud-upload'
+const ICONS: Record<string, Icons> = {
+    tabs_context: 'window-stack', tabs_create: 'window-plus', tabs_close: 'x-square', navigate: 'globe2', read_page: 'diagram-3',
+    find: 'search', form_input: 'input-cursor-text', get_page_text: 'file-earmark-text', javascript_tool: 'terminal',
+    read_console_messages: 'list-columns-reverse', read_network_requests: 'broadcast', resize_window: 'arrows-fullscreen',
+    wait_for: 'hourglass-split', extract_table: 'table', highlight: 'highlighter', upload_file: 'cloud-upload'
 };
 
 export function toolTitle(name: string, args: Record<string, unknown>): string {
     if (name === 'computer') {
         return args.action === 'screenshot' && args.full_page
-            ? 'Full-page screenshot'
-            : ACTIONS[String(args.action)] ?? String(args.action ?? 'Computer');
+            ? t.steps.fullPageScreenshot
+            : t.steps.actions[String(args.action)] ?? String(args.action ?? t.steps.computer);
     }
-    return TITLES[name] ?? name;
+    return t.steps.tools[name] ?? name;
 }
 
 export function toolDetail(name: string, args: Record<string, unknown>): string {
@@ -54,8 +31,8 @@ export function toolDetail(name: string, args: Record<string, unknown>): string 
     if (name === 'form_input') return `${String(args.ref ?? '')} = ${String(args.value ?? '')}`;
     if (name === 'wait_for') {
         const target = String(args.text ?? args.selector ?? args.ref ?? '');
-        const idle = args.network_idle ? 'network idle' : '';
-        return [target && (args.gone ? `${target} gone` : target), idle].filter(Boolean).join(' · ');
+        const idle = args.network_idle ? t.steps.networkIdle : '';
+        return [target && (args.gone ? t.steps.gone(target) : target), idle].filter(Boolean).join(' · ');
     }
     if (name === 'highlight') return String(args.label ?? args.text ?? args.ref ?? '');
     if (name === 'extract_table') return [args.index !== undefined ? `#${String(args.index)}` : String(args.ref ?? ''), String(args.format ?? '')].filter(Boolean).join(' ');
@@ -66,11 +43,11 @@ export function toolDetail(name: string, args: Record<string, unknown>): string 
     return '';
 }
 
-/** Codicon name for the kind of call. */
-export function toolIcon(name: string, args: Record<string, unknown>): string {
+/** Bootstrap icon for the kind of call. */
+export function toolIcon(name: string, args: Record<string, unknown>): Icons {
     if (name === 'computer') {
-        if (args.action === 'screenshot' || args.action === 'zoom') return 'device-camera';
-        return args.action === 'type' || args.action === 'key' ? 'keyboard' : 'target';
+        if (args.action === 'screenshot' || args.action === 'zoom') return 'camera';
+        return args.action === 'type' || args.action === 'key' ? 'keyboard' : 'cursor';
     }
     return ICONS[name] ?? 'tools';
 }

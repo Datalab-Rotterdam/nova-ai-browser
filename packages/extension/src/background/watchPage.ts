@@ -2,12 +2,13 @@ import type { WatchTarget } from '../lib/watches';
 
 type Request = { selection: string } | { target: WatchTarget } | { page: true };
 export type WatchSnapshot = { value: string; target: WatchTarget } | { lines: string[] };
+/** `error` is a code; the service worker shows it in the user's language (`t.background.watch`). */
 type Result = WatchSnapshot | { error: string };
 
 /** Chrome serializes this function for injection into the top frame's isolated world. */
 export function inspectWatchPage(url: string, request: Request): Result {
     const maxLength = 500;
-    const missing = { error: 'The selected text could not be found on the current page. Try selecting it again.' };
+    const missing = { error: 'not-found' };
     const normalize = (text: string) => text.replace(/\s+/g, ' ').trim();
     const unique = (root: ParentNode, selector: string, element: Element) => {
         const matches = root.querySelectorAll(selector);
@@ -57,8 +58,8 @@ export function inspectWatchPage(url: string, request: Request): Result {
 
         if (root) visit(root);
         if (!tooLarge) flush();
-        if (tooLarge) return { error: 'This page has too much text to watch as a whole. Try watching selected text.' };
-        if (!lines.length) return { error: 'Nova could not find visible page content to watch.' };
+        if (tooLarge) return { error: 'too-large' };
+        if (!lines.length) return { error: 'empty' };
         return { lines };
     }
 
@@ -86,7 +87,7 @@ export function inspectWatchPage(url: string, request: Request): Result {
         return undefined;
     }
 
-    if (location.href !== url) return { error: 'The page redirected. Open the source page to check whether you need to sign in.' };
+    if (location.href !== url) return { error: 'redirected' };
 
     if ('page' in request) return pageContent();
 
@@ -103,7 +104,7 @@ export function inspectWatchPage(url: string, request: Request): Result {
 
     const selection = window.getSelection();
     const value = normalize(request.selection);
-    if (!value || value.length > maxLength) return { error: 'Select up to 500 characters to watch.' };
+    if (!value || value.length > maxLength) return { error: 'too-long' };
     if (!selection || selection.rangeCount !== 1 || normalize(selection.toString()) !== value) return missing;
     const node = selection.getRangeAt(0).commonAncestorContainer;
     const element = node instanceof Element ? node : node.parentElement;
@@ -112,9 +113,9 @@ export function inspectWatchPage(url: string, request: Request): Result {
     const text = normalize(element.innerText);
     const start = text.indexOf(value);
     if (start < 0 || text.lastIndexOf(value) !== start || text.length > maxLength * 2) {
-        return { error: 'Select a single value or a short line of text to watch.' };
+        return { error: 'not-single' };
     }
     const selector = selectorFor(element);
-    if (!selector) return { error: 'Nova could not identify this text reliably. Try selecting a different part of the page.' };
+    if (!selector) return { error: 'no-selector' };
     return { value, target: { selector, before: text.slice(0, start), after: text.slice(start + value.length) } };
 }

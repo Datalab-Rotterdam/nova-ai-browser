@@ -13,11 +13,12 @@ import {
     type ToolResult
 } from '@datalabrotterdam/nova-ai-browser-protocol';
 import { ensureAgentAllowed } from '../agents';
+import { HAND_OFF_STATUS_TOOL, HAND_OFF_TOOL, handOff, handOffStatus } from '../handoff';
 import { takeDialogNotes } from '../cdp';
 import { ensureActionConfirmed, ensureSiteAllowed, siteRuleFor } from '../permissions';
 import { touch } from '../presence';
 import { forgetGeometry } from '../screenshot';
-import { createTab, describeTab, ensureGroup, focusTab, groupTabs, requireGroupTab, waitForLoad } from '../tabs';
+import { createTab, describeTab, focusTab, groupTabs, requireGroupTab, waitForLoad } from '../tabs';
 import { computer } from './computer';
 import type { ToolContext } from './context';
 import { javascript, readConsole, readNetwork } from './devtools';
@@ -60,10 +61,13 @@ function summarize(name: string, args: Record<string, unknown>): string {
     return name.replace(/_/g, ' ');
 }
 
+/** The group's tabs. Opens nothing: an empty list means Nova has no tab yet (see tabs_create). */
 async function tabsContext(): Promise<ToolResult> {
-    await ensureGroup();
     const tabs = (await groupTabs()).map(describeTab);
-    return textResult(JSON.stringify({ tabs, note: 'Only these tabs can be controlled. Use tabs_create for more.' }, null, 2));
+    const note = tabs.length
+        ? 'Only these tabs can be controlled. Work in them; open another with tabs_create (with a url) only when the task needs a site none of them has.'
+        : 'There are no tabs in the Nova group yet. If the task needs a website, open it with tabs_create and its url; if not, just answer.';
+    return textResult(JSON.stringify({ tabs, note }, null, 2));
 }
 
 async function navigate(ctx: ToolContext, args: Record<string, unknown>): Promise<ToolResult> {
@@ -96,6 +100,13 @@ async function run(request: ToolCallRequest): Promise<ToolResult> {
     const external = caller === 'mcp' || caller === 'acp';
     const client = external ? (request.client ?? identifyClient(undefined)) : undefined;
     const args = 'ref' in request.args ? { ...request.args, ref: normalizeRef(request.args.ref) } : request.args;
+    // Another Nova app hands a whole task to the panel (handoff.ts): for external agents only.
+    if (name === HAND_OFF_TOOL && client) {
+        return handOff(args, client);
+    }
+    if (name === HAND_OFF_STATUS_TOOL && client) {
+        return handOffStatus(args, client);
+    }
     if (!getToolDefinition(name)) {
         return errorResult(`Unknown tool "${name}".`);
     }

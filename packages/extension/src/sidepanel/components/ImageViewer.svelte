@@ -1,4 +1,6 @@
 <script lang="ts">
+    import Icon from '$lib/client-lib/components/icons/Icon.svelte';
+    import { t } from '$lib/i18n/index.svelte';
     // nova-ai-vscode's ImageViewer.svelte, plus zoom: screenshots in the narrow panel need a close look.
     import { tick } from 'svelte';
     import { closeImage, viewer } from '../viewer.svelte';
@@ -93,12 +95,12 @@
 {#if viewer.image}
     <div class="overlay" role="dialog" aria-modal="true" aria-label={viewer.image.name}>
         <div class="toolbar">
-            <button class="nova-icon-button codicon codicon-zoom-out" type="button" aria-label="Zoom out" title="Zoom out (-)" disabled={zoom <= 1} onclick={() => zoomTo(zoom / STEP)}></button>
+            <button class="nova-icon-button" type="button" aria-label={t.panel.viewer.zoomOut} title={t.panel.viewer.zoomOutHint} disabled={zoom <= 1} onclick={() => zoomTo(zoom / STEP)}><Icon icon="zoom-out" /></button>
             <span class="level" aria-live="polite">{zoom < 10 ? zoom.toFixed(1) : Math.round(zoom)}×</span>
-            <button class="nova-icon-button codicon codicon-zoom-in" type="button" aria-label="Zoom in" title="Zoom in (+)" disabled={zoom >= MAX_ZOOM} onclick={() => zoomTo(zoom * STEP)}></button>
-            <button class="nova-icon-button codicon codicon-screen-normal" type="button" aria-label="Fit to width" title="Fit to width (0)" disabled={zoom === 1} onclick={() => zoomTo(1)}></button>
+            <button class="nova-icon-button" type="button" aria-label={t.panel.viewer.zoomIn} title={t.panel.viewer.zoomInHint} disabled={zoom >= MAX_ZOOM} onclick={() => zoomTo(zoom * STEP)}><Icon icon="zoom-in" /></button>
+            <button class="nova-icon-button" type="button" aria-label={t.panel.viewer.fit} title={t.panel.viewer.fitHint} disabled={zoom === 1} onclick={() => zoomTo(1)}><Icon icon="arrows-angle-contract" /></button>
             <span class="name">{viewer.image.name}</span>
-            <button class="nova-icon-button codicon codicon-close" type="button" aria-label="Close image" title="Close (Esc)" bind:this={closeButton} onclick={closeImage}></button>
+            <button class="nova-icon-button" type="button" aria-label={t.panel.viewer.close} title={t.panel.viewer.closeHint} bind:this={closeButton} onclick={closeImage}><Icon icon="x-lg" /></button>
         </div>
         <!-- Pointer and wheel handlers are for mouse and trackpad; the toolbar and keys do the same. -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->

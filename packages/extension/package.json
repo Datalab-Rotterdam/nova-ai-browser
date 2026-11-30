@@ -17,7 +17,9 @@
     "@vscode/codicons": "^0.0.46-24",
     "bootstrap-icons": "^1.13.2",
     "dompurify": "^3.4.16",
-    "marked": "^18.1.0"
+    "mammoth": "^1.13.0",
+    "marked": "^18.1.0",
+    "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "^3.0.0",

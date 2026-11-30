@@ -2,6 +2,7 @@
  * Ways into Nova from outside the panel: the right-click menu, the address bar keyword and the
  * first-run page. Chat actions prefill a prompt. Watch actions save a watch and open the watchlist.
  */
+import { syncLocale, t } from '../lib/i18n/service';
 import { addTabToGroup } from './tabs';
 import { createWatch } from './watches';
 
@@ -17,15 +18,18 @@ const MENU = {
 
 const WEB_PAGES = ['http://*/*', 'https://*/*'];
 
+// The service worker starts in English; the prompts a menu click prefills follow the settings.
+void syncLocale();
+
 /** The prompt for a context menu click; `undefined` for an item that is not ours. */
 export function promptFor(info: { menuItemId: string | number; selectionText?: string; linkUrl?: string; pageUrl?: string }): string | undefined {
     switch (info.menuItemId) {
         case MENU.selection:
-            return `About this text from ${info.pageUrl ?? 'the page'}:\n\n"${(info.selectionText ?? '').trim()}"\n\n`;
+            return t.background.prompts.selection(info.pageUrl, (info.selectionText ?? '').trim());
         case MENU.page:
-            return 'Summarize this page in five bullet points.';
+            return t.background.prompts.page;
         case MENU.link:
-            return `Open ${info.linkUrl ?? 'this link'} and tell me what it is about.`;
+            return t.background.prompts.link(info.linkUrl);
         default:
             return undefined;
     }
@@ -36,14 +40,31 @@ async function openPanel(windowId: number | undefined, prompt: string): Promise<
     if (windowId !== undefined) await chrome.sidePanel.open({ windowId }).catch(() => undefined);
 }
 
-chrome.runtime.onInstalled.addListener((details) => {
+/** The right-click menu and the address bar suggestion, in the language from the settings. */
+async function createMenus(): Promise<void> {
+    await syncLocale();
+    const menus = t.background.menus;
     chrome.contextMenus.removeAll(() => {
-        chrome.contextMenus.create({ id: MENU.selection, title: 'Ask Nova about “%s”', contexts: ['selection'] });
-        chrome.contextMenus.create({ id: MENU.page, title: 'Summarize this page with Nova', contexts: ['page'] });
-        chrome.contextMenus.create({ id: MENU.link, title: 'Ask Nova about this link', contexts: ['link'] });
-        chrome.contextMenus.create({ id: MENU.watchSelection, title: 'Watch selected text', contexts: ['selection'], documentUrlPatterns: WEB_PAGES });
-        chrome.contextMenus.create({ id: MENU.watchPage, title: 'Watch this page', contexts: ['page', 'selection'], documentUrlPatterns: WEB_PAGES });
+        chrome.contextMenus.create({ id: MENU.selection, title: menus.askSelection, contexts: ['selection'] });
+        chrome.contextMenus.create({ id: MENU.page, title: menus.summarizePage, contexts: ['page'] });
+        chrome.contextMenus.create({ id: MENU.link, title: menus.askLink, contexts: ['link'] });
+        chrome.contextMenus.create({ id: MENU.watchSelection, title: menus.watchSelection, contexts: ['selection'], documentUrlPatterns: WEB_PAGES });
+        chrome.contextMenus.create({ id: MENU.watchPage, title: menus.watchPage, contexts: ['page', 'selection'], documentUrlPatterns: WEB_PAGES });
     });
+    chrome.omnibox.setDefaultSuggestion({ description: t.background.omnibox });
+}
+
+// A language switch in Settings renames the menus at once.
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes.settings) return;
+    const before = (changes.settings.oldValue as { language?: string } | undefined)?.language;
+    const after = (changes.settings.newValue as { language?: string } | undefined)?.language;
+    if (before !== after) void createMenus();
+});
+chrome.runtime.onStartup.addListener(() => void createMenus());
+
+chrome.runtime.onInstalled.addListener((details) => {
+    void createMenus();
     if (details.reason === 'install') {
         void chrome.tabs.create({ url: chrome.runtime.getURL('src/options/index.html#welcome') });
     }
@@ -54,6 +75,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
         void createWatch(info.menuItemId === MENU.watchPage ? 'page' : 'selection', info, tab).catch(() => undefined);
         return;
     }
+    // Already in the language from the settings: the menus are (re)made after syncLocale.
     const prompt = promptFor(info);
     if (!prompt) return;
     // Opening the panel needs the click as the user gesture, so nothing is awaited before it.
@@ -67,7 +89,6 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 });
 
 // `nova <question>` in the address bar.
-chrome.omnibox.setDefaultSuggestion({ description: 'Ask Nova: %s' });
 chrome.omnibox.onInputEntered.addListener((text) => {
     const question = text.trim();
     if (!question) return;

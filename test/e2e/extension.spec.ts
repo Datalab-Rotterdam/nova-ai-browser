@@ -50,7 +50,7 @@ test.beforeAll(async () => {
         headless: process.env.NOVA_E2E_HEADED ? false : true,
         // No viewport emulation: Nova runs in real windows, where the captured surface equals the viewport.
         viewport: null,
-        args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`, '--window-size=1280,900']
+        args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`, '--lang=en-US', '--window-size=1280,900']
     });
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     const extensionId = new URL(worker.url()).host;
@@ -61,10 +61,10 @@ test.beforeAll(async () => {
     await page.goto(`${base}/index.html`);
     await page.bringToFront();
 
-    // Nova starts in a new empty tab and leaves the user's tabs alone…
+    // Nova opens no tab up front and leaves the user's tabs alone…
     const started = JSON.parse(text(await tool('tabs_context'))) as { tabs: Array<{ tabId: number; url: string }> };
-    expect(started.tabs.map((tab) => tab.url), 'Nova starts in its own empty tab').toEqual(['about:blank']);
-    // …until the user hands one over ("Use this tab").
+    expect(started.tabs, 'Nova opens no empty tab up front').toEqual([]);
+    // …until the panel shares the tab the user is looking at (on send, or picked in the panel).
     await page.bringToFront();
     await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'tabs/add-current' }));
     const context0 = JSON.parse(text(await tool('tabs_context'))) as { tabs: Array<{ tabId: number; url: string }> };
@@ -320,6 +320,46 @@ test('the model menu sets the reasoning effort sent to Nova', async () => {
     await panel.reload();
 });
 
+test('editing a message drops what came after it and answers again', async () => {
+    const requests: Array<{ messages: Array<{ role: string; content: unknown }> }> = [];
+    await panel.route(`${base}/v1/**`, async (route) => {
+        if (route.request().url().endsWith('/models')) {
+            return route.fulfill({ json: { object: 'list', data: [{ id: 'chatter', object: 'model', created: 1, owned_by: 'e2e', name: 'Chatter', capabilities: ['tools'] }] } });
+        }
+        requests.push(route.request().postDataJSON());
+        const chunk = { object: 'chat.completion.chunk', choices: [{ index: 0, delta: { content: `Answer ${requests.length}` }, finish_reason: 'stop' }] };
+        return route.fulfill({ headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n` });
+    });
+    await panel.evaluate((baseUrl) => chrome.storage.local.set({ settings: { apiKey: 'e2e-key', baseUrl, model: 'chatter', chatMode: 'chat' } }), `${base}/v1`);
+    await panel.reload();
+
+    const box = panel.getByRole('textbox', { name: 'Message Nova' });
+    await box.fill('First question');
+    await panel.getByRole('button', { name: 'Send' }).click();
+    await expect(panel.getByText('Answer 1')).toBeVisible();
+    await box.fill('Second question');
+    await panel.getByRole('button', { name: 'Send' }).click();
+    await expect(panel.getByText('Answer 2')).toBeVisible();
+
+    const first = panel.locator('.user-row', { hasText: 'First question' });
+    await first.hover();
+    await first.getByRole('button', { name: 'Edit message' }).click();
+    await panel.getByRole('textbox', { name: 'Edit your message' }).fill('Edited question');
+    await panel.getByRole('button', { name: 'Save and regenerate' }).click();
+
+    await expect(panel.getByText('Answer 3')).toBeVisible();
+    await expect(panel.locator('.user')).toHaveCount(1);
+    await expect(panel.getByText('Second question')).toHaveCount(0);
+    await expect(panel.getByText('Answer 1')).toHaveCount(0);
+    // The model sees the edited message only, not what came after the original.
+    const sent = requests[2].messages.filter((message) => message.role !== 'system').map((message) => message.content);
+    expect(sent).toEqual(['Edited question']);
+
+    await panel.unrouteAll();
+    await panel.evaluate(() => chrome.storage.local.clear());
+    await panel.reload();
+});
+
 test('full-page screenshot covers the whole page and leaves click coordinates alone', async () => {
     // Earlier tests clear the settings, which signs out and ends the chat; hand the tab over again.
     await page.bringToFront();
@@ -408,8 +448,11 @@ test('a screenshot in the panel opens in a zoomable viewer', async () => {
 
 // Last: it ends the group the other tests use.
 test('a new chat closes the tabs Nova opened and gives the user\'s tabs back', async () => {
+    // The user's tab, shared again (signing out in earlier tests ended the group), and a tab Nova opened itself.
+    await panel.evaluate((id) => chrome.runtime.sendMessage({ type: 'tabs/add-current', tabId: id }), tabId);
+    const novaTab = (JSON.parse(text(await tool('tabs_create'))) as { tabId: number }).tabId;
     const tabs = JSON.parse(text(await tool('tabs_context'))) as { tabs: Array<{ tabId: number; url: string }> };
-    const novaTab = tabs.tabs.find((tab) => tab.url === 'about:blank')!.tabId;
+    expect(tabs.tabs.map((tab) => tab.tabId).sort()).toEqual([novaTab, tabId].sort());
     await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'tabs/release' }));
     const state = await panel.evaluate(async ([nova, user]) => ({
         novaOpen: await chrome.tabs.get(nova).then(() => true, () => false),
@@ -492,7 +535,10 @@ test('the panel shows tokens and cost of a chat', async () => {
     await panel.getByRole('textbox', { name: 'Message Nova' }).fill('Hi');
     await panel.getByRole('button', { name: 'Send' }).click();
     await expect(panel.getByText('Counted.')).toBeVisible();
-    await expect(panel.locator('.usage')).toHaveText('12.4k in · 1.2k out · €0.02');
+    // What the chat used sits in the message box's options menu.
+    await panel.getByRole('button', { name: 'Options' }).click();
+    await expect(panel.locator('.usage')).toHaveText('This chat: 12.4k in · 1.2k out · €0.02');
+    await panel.keyboard.press('Escape');
     expect(requests[0]).toMatchObject({ stream_options: { include_usage: true } });
 
     await panel.unrouteAll();

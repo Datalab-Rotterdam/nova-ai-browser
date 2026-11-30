@@ -1,3 +1,5 @@
+import type { Icons } from '$lib/client-lib/components/icons/Icon.svelte';
+import type { LanguagePreference } from './i18n/core';
 import type { SiteRule } from '@datalabrotterdam/nova-ai-browser-protocol';
 
 export interface AcpAgentConfig {
@@ -13,22 +15,19 @@ export interface AcpAgentConfig {
  */
 export type ApprovalMode = 'ask' | 'autoAll';
 
-export interface PermissionOption {
-    mode: ApprovalMode;
-    label: string;
-    description: string;
-    icon: string;
-}
-
-/** Permission modes as the composer's menu shows them (same labels and icons as nova-ai-vscode). */
-export const PERMISSION_OPTIONS: readonly PermissionOption[] = [
-    { mode: 'ask', label: 'Manual permissions', description: 'Asks the first time Nova uses a website', icon: 'key' },
-    { mode: 'autoAll', label: 'Allow all', description: 'Uses any website without asking', icon: 'warning' }
+/** Permission modes as the composer's menu shows them; their text is in i18n (`t.panel.permissions`). */
+export const PERMISSION_OPTIONS: readonly { mode: ApprovalMode; icon: Icons }[] = [
+    { mode: 'ask', icon: 'key' },
+    { mode: 'autoAll', icon: 'exclamation-triangle' }
 ];
 
-export function permissionOption(mode: ApprovalMode): PermissionOption {
-    return PERMISSION_OPTIONS.find((option) => option.mode === mode) ?? PERMISSION_OPTIONS[0];
-}
+/** "browser": Nova uses the browser tools; "chat": a plain chat, Nova does not touch the browser. */
+export type ChatMode = 'browser' | 'chat';
+
+export const CHAT_MODE_OPTIONS: readonly { mode: ChatMode; icon: Icons }[] = [
+    { mode: 'browser', icon: 'globe2' },
+    { mode: 'chat', icon: 'chat-dots' }
+];
 
 export interface Settings {
     apiKey: string;
@@ -40,6 +39,10 @@ export interface Settings {
     vision: 'auto' | 'on' | 'off';
     maxRounds: number;
     approvalMode: ApprovalMode;
+    /** Whether Nova uses the browser or only chats; the composer switches it. */
+    chatMode: ChatMode;
+    /** The language of the extension's text; `system` follows the browser. */
+    language: LanguagePreference;
     allowJavascript: boolean;
     showCursorInScreenshots: boolean;
     /** Let VS Code, Claude Code and ACP agents use the browser through the native host. */
@@ -66,6 +69,8 @@ export const DEFAULT_SETTINGS: Settings = {
     vision: 'auto',
     maxRounds: 40,
     approvalMode: 'ask',
+    chatMode: 'browser',
+    language: 'system',
     allowJavascript: false,
     showCursorInScreenshots: false,
     externalAgents: true,

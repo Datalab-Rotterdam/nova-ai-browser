@@ -1,5 +1,7 @@
 <script lang="ts">
-    // Styled like a tool card awaiting approval in nova-ai-vscode.
+    // Styled like a tool call awaiting approval in Nova AI Desktop.
+    import Icon from '$lib/client-lib/components/icons/Icon.svelte';
+    import { t } from '$lib/i18n/index.svelte';
     interface Props {
         subject: 'site' | 'agent' | 'upload' | 'action';
         /** The site's origin or the agent's name. */
@@ -16,28 +18,28 @@
     let { subject, target, agent, files = [], summary, answered, onanswer }: Props = $props();
 </script>
 
-<div class="tool" class:awaiting={!answered} role="group" aria-label={subject === 'agent' ? `${target} wants to use the browser` : subject === 'upload' ? `Upload files to ${target}?` : subject === 'action' ? `Confirm action on ${target}` : `Permission for ${target}`}>
+<div class="tool" class:awaiting={!answered} role="group" aria-label={subject === 'agent' ? t.panel.permission.agentLabel(target) : subject === 'upload' ? t.panel.permission.uploadLabel(target) : subject === 'action' ? t.panel.permission.actionLabel(target) : t.panel.permission.siteLabel(target)}>
     <div class="summary">
-        <span class={`codicon codicon-${answered ? 'pass' : subject === 'agent' ? 'plug' : subject === 'upload' ? 'cloud-upload' : subject === 'action' ? 'warning' : 'shield'} status-icon`} aria-hidden="true"></span>
+        <Icon class="status-icon" icon={answered ? 'check2-circle' : subject === 'agent' ? 'plug' : subject === 'upload' ? 'cloud-upload' : subject === 'action' ? 'exclamation-triangle' : 'shield-exclamation'} />
         {#if subject === 'agent'}
-            <span class="title"><strong>{target}</strong> wants to use your browser</span>
+            <span class="title"><strong>{target}</strong> {t.panel.permission.agentTitle}</span>
         {:else if subject === 'upload'}
-            <span class="title">{agent ? `${agent}: upload` : 'Upload'} {files.length === 1 ? 'this file' : `${files.length} files`} to <strong>{target}</strong>?</span>
+            <span class="title">{t.panel.permission.upload(agent, files.length)} <strong>{target}</strong>?</span>
         {:else if subject === 'action'}
-            <span class="title">{agent ? `${agent}: ` : ''}Allow this on <strong>{target}</strong>?</span>
+            <span class="title">{t.panel.permission.action(agent)} <strong>{target}</strong>?</span>
         {:else}
-            <span class="title">{agent ? `${agent}: use` : 'Use'} <strong>{target}</strong>?</span>
+            <span class="title">{t.panel.permission.site(agent)} <strong>{target}</strong>?</span>
         {/if}
     </div>
     <div class="approval">
         {#if subject === 'agent'}
-            <p class="explain">It can then open tabs in the Nova group and read and use pages there. Each new site still needs your OK, and Stop always works.</p>
-            <code class="command">First request: {summary}</code>
+            <p class="explain">{t.panel.permission.agentExplain}</p>
+            <code class="command">{t.panel.permission.firstRequest(summary)}</code>
         {:else if subject === 'upload'}
-            <p class="explain">The site gets a copy of {files.length === 1 ? 'this file' : 'these files'}. Only allow files you meant to send.</p>
+            <p class="explain">{t.panel.permission.uploadExplain(files.length)}</p>
             <code class="command">{files.join('\n')}</code>
         {:else if subject === 'action'}
-            <p class="explain">This may not be possible to undo, such as paying, sending or deleting.</p>
+            <p class="explain">{t.panel.permission.actionExplain}</p>
             <code class="command">{summary}</code>
         {:else}
             <code class="command">{summary}</code>
@@ -46,33 +48,34 @@
             <p class="answered">{answered}</p>
         {:else}
             <div class="buttons">
-                <button class="nova-button" onclick={() => onanswer('once')}>Allow</button>
+                <button class="nova-button" onclick={() => onanswer('once')}>{t.common.allow}</button>
                 {#if subject !== 'upload' && subject !== 'action'}
-                    <button class="nova-button secondary" onclick={() => onanswer('always')} title={subject === 'agent' ? `Always allow ${target}` : `Always allow Nova on ${target}`}>Always allow</button>
+                    <button class="nova-button secondary" onclick={() => onanswer('always')} title={subject === 'agent' ? t.panel.permission.alwaysAgent(target) : t.panel.permission.alwaysSite(target)}>{t.common.alwaysAllow}</button>
                 {/if}
-                <button class="nova-button secondary" onclick={() => onanswer('deny')}>Deny</button>
+                <button class="nova-button secondary" onclick={() => onanswer('deny')}>{t.common.deny}</button>
             </div>
-            <p class="hint">{subject === 'agent' ? '"Allow" lasts until the browser closes.' : subject === 'upload' ? 'Nova asks again for every upload.' : subject === 'action' ? 'Nova asks again every time.' : '"Allow" lasts until this task ends.'}</p>
+            <p class="hint">{subject === 'agent' ? t.panel.permission.agentDuration : subject === 'upload' ? t.panel.permission.uploadDuration : subject === 'action' ? t.panel.permission.actionDuration : t.panel.permission.siteDuration}</p>
         {/if}
     </div>
 </div>
 
 <style lang="scss">
   .tool {
-    border: 1px solid var(--nova-subtle-border);
-    border-radius: var(--nova-radius-large);
-    background: var(--nova-surface);
+    border: 1px solid var(--color-border-primary);
+    border-radius: 0.9rem;
+    background: var(--color-background-secondary);
+    font-size: 0.88rem;
 
     &.awaiting {
-      border-color: var(--nova-focus);
+      border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-border-primary));
     }
   }
 
   .summary {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 8px;
+    gap: 0.5rem;
+    padding: 0.6rem 0.85rem 0.3rem;
   }
 
   .title {
@@ -80,32 +83,33 @@
     overflow-wrap: anywhere;
   }
 
-  .status-icon {
+  .summary :global(.status-icon) {
     flex: none;
     color: var(--nova-muted);
   }
 
-  .awaiting .status-icon {
+  .awaiting :global(.status-icon) {
     color: var(--nova-focus);
   }
 
   .approval {
     display: grid;
-    gap: 8px;
-    padding: 2px 8px 8px;
+    gap: 0.6rem;
+    padding: 0.2rem 0.85rem 0.75rem;
   }
 
   .explain {
-    color: var(--nova-fg);
+    color: var(--color-text-secondary);
   }
 
   .command {
     display: block;
-    padding: 4px 6px;
-    border-radius: var(--nova-radius);
-    background: var(--nova-input-bg);
+    padding: 0.4rem 0.55rem;
+    border-radius: 0.4rem;
+    background: var(--color-background-tertiary);
+    color: var(--color-text-secondary);
     font-family: var(--nova-mono);
-    font-size: 0.92em;
+    font-size: 0.78rem;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
   }
@@ -117,7 +121,8 @@
     .nova-button {
       width: auto;
       flex: 1 1 auto;
-      padding: 2px 8px;
+      padding: 0.25rem 0.6rem;
+      border-radius: 0.5rem;
     }
   }
 

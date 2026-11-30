@@ -35,7 +35,7 @@ const test = base.extend<{ watchBrowser: WatchBrowser }>({
                 env: isolatedEnv(root),
                 channel: process.env.NOVA_E2E_CHANNEL || 'chromium',
                 headless: !process.env.NOVA_E2E_HEADED,
-                args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`]
+                args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`, '--lang=en-US']
             });
             const browser = context;
             const worker = browser.serviceWorkers()[0] ?? await browser.waitForEvent('serviceworker');

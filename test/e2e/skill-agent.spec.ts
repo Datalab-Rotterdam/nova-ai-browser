@@ -62,7 +62,7 @@ test('a Nova model uses the nova-browser skill to complete a browser task', asyn
         headless: !process.env.NOVA_E2E_HEADED,
         viewport: null,
         env,
-        args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`, '--window-size=1280,900']
+        args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`, '--lang=en-US', '--window-size=1280,900']
     });
 
     try {

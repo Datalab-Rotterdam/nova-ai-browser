@@ -1,23 +1,28 @@
 # Privacy policy: Nova AI browser extension
 
-Last updated 2026-11-22. Publisher: DataLab Rotterdam. This page is the privacy policy linked from the Chrome Web Store
+Last updated 2026-11-27. Publisher: DataLab Rotterdam. This page is the privacy policy linked from the Chrome Web Store
 and Edge Add-ons listings. DataLab Rotterdam's general privacy policy is https://datalabrotterdam.com/privacy-policy;
 keep the two consistent.
 
 ## What Nova AI does
 
 Nova AI lets an AI model use your browser for you: it reads pages, clicks, types and takes screenshots
-while you watch its cursor. It only acts on websites you allowed, in tabs of its own "Nova" tab group
-or tabs you explicitly give it with "Use this tab".
+while you watch its cursor. It only acts on websites you allowed, in tabs of its own "Nova" tab group.
+When you send a message in Browser mode, the tab you are looking at joins that group, unless you keep it
+private (“Tab is private” under the message box). In Chat mode Nova does not use your browser at all.
 
 ## What data leaves your browser
 
 When you send a message, the extension sends this to the **Nova AI API** at the address in Settings
 (default `https://api.nova.datalabrotterdam.nl/v1`), using your API key:
 
-- your messages and the conversation so far;
+- your messages and the conversation so far, with the photos you add to them and the text of the
+  documents you add (the extension reads documents on your device and sends only their text);
 - the text, structure and screenshots of the pages Nova reads or acts on for that task;
 - the results of the actions Nova takes.
+
+When you dictate, the microphone records only while you dictate. The recording goes to the Nova AI
+API to be turned into text and is not kept by the extension.
 
 The extension sends data to the Nova AI API during AI tasks. It has no analytics, advertising or
 tracking. When you watch a page or selected text, the extension revisits the source page in your

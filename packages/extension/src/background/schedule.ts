@@ -4,6 +4,7 @@
  * they are rebuilt whenever the shortcuts change and whenever the service worker starts.
  * Runs missed while the browser was closed are skipped, not caught up.
  */
+import { syncLocale, t } from '../lib/i18n/service';
 import { nextRun } from '@datalabrotterdam/nova-ai-browser-protocol';
 import { loadSettings } from '../lib/settings';
 import { loadShortcuts, runShortcutWindow } from '../lib/shortcuts';
@@ -58,12 +59,13 @@ chrome.runtime.onMessage.addListener((message: { type?: string; name?: string; s
     if (message?.type !== 'task/done' || sender.id !== chrome.runtime.id) return false;
     void (async () => {
         if (!(await loadSettings()).taskNotifications) return;
+        await syncLocale();
         const windowId = sender.tab?.windowId;
         chrome.notifications.create(`${NOTIFICATION}${windowId ?? ''}`, {
             type: 'basic',
             iconUrl: chrome.runtime.getURL('icons/icon-128.png'),
-            title: `Nova finished /${message.name ?? 'task'}`,
-            message: (message.summary ?? 'The task is done.').slice(0, 200)
+            title: t.background.taskDone(message.name ?? 'task'),
+            message: (message.summary || t.background.taskDoneDefault).slice(0, 200)
         });
     })();
     return false;

@@ -11,8 +11,10 @@ const DEV_PUBLIC_KEY = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtzanWbsVRQil
 
 export default defineManifest(({ mode }) => ({
     manifest_version: 3,
-    name: 'Nova AI',
-    description: 'Let Nova AI use your browser: it clicks, types and reads pages while you watch its cursor.',
+    // English and Dutch, from public/_locales (the browser picks by its language).
+    name: '__MSG_name__',
+    description: '__MSG_description__',
+    default_locale: 'en',
     version: pkg.version,
     minimum_chrome_version: '116',
     ...(mode === 'store' ? {} : { key: DEV_PUBLIC_KEY }),
@@ -22,7 +24,7 @@ export default defineManifest(({ mode }) => ({
         128: 'icons/icon-128.png'
     },
     omnibox: { keyword: 'nova' },
-    action: { default_title: 'Open Nova AI' },
+    action: { default_title: '__MSG_actionTitle__' },
     background: { service_worker: 'src/background/index.ts', type: 'module' },
     options_ui: { page: 'src/options/index.html', open_in_tab: true },
     side_panel: { default_path: 'src/sidepanel/index.html' },
@@ -56,7 +58,7 @@ export default defineManifest(({ mode }) => ({
     commands: {
         'toggle-panel': {
             suggested_key: { default: 'Ctrl+E', mac: 'Command+E' },
-            description: 'Open or close the Nova AI side panel'
+            description: '__MSG_togglePanel__'
         }
     }
 }));

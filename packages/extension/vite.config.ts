@@ -27,6 +27,8 @@ export default defineConfig({
         rollupOptions: {
             input: {
                 permission: 'src/permission/index.html',
+                handoff: 'src/handoff/index.html',
+                microphone: 'src/microphone/index.html',
                 options: 'src/options/index.html'
             }
         }

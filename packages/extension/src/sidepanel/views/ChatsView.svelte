@@ -1,4 +1,6 @@
 <script lang="ts">
+    import Icon from '$lib/client-lib/components/icons/Icon.svelte';
+    import { locale, t } from '$lib/i18n/index.svelte';
     // A smaller nova-ai-vscode webview/src/chat/ChatsPage.svelte: search, open and delete.
     import { onMount } from 'svelte';
     import { chatToMarkdown } from '../../lib/export';
@@ -34,7 +36,7 @@
     }
 
     async function remove(chat: StoredSession) {
-        if (!confirm(`Delete "${chat.title || 'Untitled chat'}"?`)) return;
+        if (!confirm(t.panel.chats.confirmDelete(chat.title || t.panel.chats.untitled))) return;
         await deleteSession(chat.id);
         sessions = sessions.filter((other) => other.id !== chat.id);
         ondeleted(chat.id);
@@ -43,13 +45,13 @@
     /** "now", "5m", "3h", "2d", then a date (nova-ai-vscode src/panel/chatGroups.ts `formatAge`). */
     function age(updatedAt: number): string {
         const elapsed = Math.max(0, Date.now() - updatedAt);
-        if (elapsed < 60_000) return 'now';
-        if (elapsed < 60 * 60_000) return `${Math.floor(elapsed / 60_000)}m`;
-        if (elapsed < DAY) return `${Math.floor(elapsed / (60 * 60_000))}h`;
-        if (elapsed < 7 * DAY) return `${Math.floor(elapsed / DAY)}d`;
+        if (elapsed < 60_000) return t.panel.chats.now;
+        if (elapsed < 60 * 60_000) return t.panel.chats.minutes(Math.floor(elapsed / 60_000));
+        if (elapsed < DAY) return t.panel.chats.hours(Math.floor(elapsed / (60 * 60_000)));
+        if (elapsed < 7 * DAY) return t.panel.chats.days(Math.floor(elapsed / DAY));
         const date = new Date(updatedAt);
         const sameYear = date.getFullYear() === new Date().getFullYear();
-        return date.toLocaleDateString(undefined, sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+        return date.toLocaleDateString(locale(), sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
     }
 
     const focus = (node: HTMLInputElement) => node.focus();
@@ -57,45 +59,45 @@
 
 <div class="chats">
     <div class="search">
-        <span class="codicon codicon-search" aria-hidden="true"></span>
-        <input bind:value={query} type="search" placeholder="Search chats" aria-label="Search chats" use:focus />
+        <Icon icon="search" />
+        <input bind:value={query} type="search" placeholder={t.panel.chats.search} aria-label={t.panel.chats.search} use:focus />
     </div>
 
-    {#if running}<p class="hint">Stop Nova to open another chat.</p>{/if}
+    {#if running}<p class="hint">{t.panel.chats.busy}</p>{/if}
 
-    <ul class="list" aria-label="Chats">
+    <ul class="list" aria-label={t.panel.chats.list}>
         {#each shown as chat (chat.id)}
             <li class="row" class:current={chat.id === currentId}>
                 <button
                         class="open"
-                        title={`${chat.title}\nLast used ${new Date(chat.updatedAt).toLocaleString()}`}
+                        title={`${chat.title}\n${t.panel.chats.lastUsed(new Date(chat.updatedAt).toLocaleString(locale()))}`}
                         disabled={running && chat.id !== currentId}
                         onclick={() => onopen(chat.id)}
                 >
-                    <span class="title">{chat.title || 'Untitled chat'}</span>
-                    <span class="age">{chat.id === currentId ? 'open' : age(chat.updatedAt)}</span>
+                    <span class="title">{chat.title || t.panel.chats.untitled}</span>
+                    <span class="age">{chat.id === currentId ? t.panel.chats.open : age(chat.updatedAt)}</span>
                 </button>
                 <button
-                        class={`nova-icon-button codicon codicon-${copied === chat.id ? 'check' : 'copy'} delete`}
-                        title="Copy chat as Markdown"
-                        aria-label={`Copy ${chat.title || 'Untitled chat'} as Markdown`}
+                        class="nova-icon-button delete"
+                        title={t.panel.chats.copy}
+                        aria-label={t.panel.chats.copyLabel(chat.title || t.panel.chats.untitled)}
                         onclick={() => copyMarkdown(chat)}
-                ></button>
+                ><Icon icon={copied === chat.id ? 'check-lg' : 'clipboard'} /></button>
                 <button
-                        class="nova-icon-button codicon codicon-trash delete"
-                        title="Delete chat"
-                        aria-label={`Delete ${chat.title || 'Untitled chat'}`}
+                        class="nova-icon-button delete"
+                        title={t.panel.chats.delete}
+                        aria-label={t.panel.chats.deleteLabel(chat.title || t.panel.chats.untitled)}
                         disabled={chat.id === currentId && running}
                         onclick={() => remove(chat)}
-                ></button>
+                ><Icon icon="trash3" /></button>
             </li>
         {/each}
     </ul>
 
     {#if !sessions.length}
-        <p class="empty">No saved chats yet.</p>
+        <p class="empty">{t.panel.chats.empty}</p>
     {:else if !shown.length}
-        <p class="empty">No chats match “{query}”.</p>
+        <p class="empty">{t.panel.chats.noMatch(query)}</p>
     {/if}
 </div>
 
@@ -121,7 +123,7 @@
       border-color: var(--nova-focus);
     }
 
-    .codicon-search {
+    > :global(.icon) {
       color: var(--nova-muted);
     }
 

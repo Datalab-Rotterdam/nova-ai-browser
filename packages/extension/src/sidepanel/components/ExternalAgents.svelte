@@ -1,6 +1,8 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
     import { Card, Input } from '$lib/client-lib/components';
+    import Icon, { type Icons } from '$lib/client-lib/components/icons/Icon.svelte';
+    import { t } from '$lib/i18n/index.svelte';
     import { saveSettings, type Settings } from '../../lib/settings';
     import type { HostStatus } from '../../background/native';
     import { agentApprovals, forgetAgent, SESSION_ALLOWED, SESSION_DENIED, sessionList, storeAgentApproval, type AgentApproval } from '../../lib/agentApprovals';
@@ -19,7 +21,7 @@
     const INSTALL = 'npx @datalabrotterdam/nova-ai-browser-host install';
     const MCP = 'npx -y -p @datalabrotterdam/nova-ai-browser-host nova-ai-browser-mcp';
     const snippets = [
-        { id: 'skill', label: 'nova-browser skill for Claude Code and Codex (Nova apps install it themselves)', text: `${INSTALL} --skills claude,codex` },
+        { id: 'skill', label: '', text: `${INSTALL} --skills claude,codex` },
         { id: 'claude', label: 'Claude Code', text: `claude mcp add nova-browser -- ${MCP}` },
         {
             id: 'vscode',
@@ -28,13 +30,15 @@
         }
     ];
 
-    const LABELS: Record<HostStatus['state'], { icon: string; text: string }> = {
-        connected: { icon: 'pass', text: 'Connected' },
-        connecting: { icon: 'loading codicon-modifier-spin', text: 'Connecting…' },
-        'not-installed': { icon: 'warning', text: 'Helper not installed' },
-        disconnected: { icon: 'debug-disconnect', text: 'Not connected' },
-        disabled: { icon: 'circle-slash', text: 'Off' }
+    const LABELS: Record<HostStatus['state'], Icons> = {
+        connected: 'check-circle',
+        connecting: 'arrow-repeat',
+        'not-installed': 'exclamation-triangle',
+        disconnected: 'plug',
+        disabled: 'slash-circle'
     };
+    /** A snippet's label; the skill's is a sentence, so it is translated. */
+    const snippetLabel = (snippet: { id: string; label: string }) => (snippet.id === 'skill' ? t.settings.agents.skill : snippet.label);
 
     let agents = $state<AgentRow[]>([]);
 
@@ -65,69 +69,69 @@
         await storeAgentApproval(agent.id, { name: agent.name, decision: 'deny', decidedAt: new Date().toISOString() });
     }
 
-    const STATES: Record<AgentRow['state'], { icon: string; text: string }> = {
-        always: { icon: 'pass', text: 'Always allowed' },
-        session: { icon: 'pass', text: 'Allowed until the browser closes' },
-        blocked: { icon: 'circle-slash', text: 'Blocked' },
-        denied: { icon: 'circle-slash', text: 'Denied until the browser closes' }
+    const STATES: Record<AgentRow['state'], Icons> = {
+        always: 'check-circle',
+        session: 'check-circle',
+        blocked: 'slash-circle',
+        denied: 'slash-circle'
     };
 
     async function reconnect() {
         await chrome.runtime.sendMessage({ type: 'host/connect' });
     }
 
-    const label = $derived(LABELS[status.state]);
+    const label = $derived({ icon: LABELS[status.state], text: t.settings.agents.status[status.state] });
 </script>
 
-<Card title="Other AI apps" description="Let apps like Nova AI in VS Code, Claude Code or Codex drive this browser.">
+<Card title={t.settings.agents.title} description={t.settings.agents.description}>
 <div class="body">
-    <Input type="checkbox" name="external-agents" label="Let other AI apps use this browser" description="For example Nova AI in VS Code, Claude Code or Codex. Each app asks you once before it gets access." value={settings.externalAgents}
+    <Input type="checkbox" name="external-agents" label={t.settings.agents.toggle} description={t.settings.agents.toggleHint} value={settings.externalAgents}
                onchange={(e: Event) => saveSettings({ externalAgents: (e.currentTarget as HTMLInputElement).checked })} />
 
     {#if settings.externalAgents}
         <div class={`status ${status.state}`}>
-            <span class={`codicon codicon-${label.icon}`} aria-hidden="true"></span>
-            <span class="grow">{label.text}{status.version ? ` · host ${status.version}` : ''}</span>
-            <button class="nova-icon-button codicon codicon-refresh" title="Reconnect" aria-label="Reconnect to the helper" onclick={reconnect}></button>
+            <span class="lead"><Icon icon={label.icon} spin={status.state === 'connecting'} /></span>
+            <span class="grow">{label.text}{status.version ? t.settings.agents.host(status.version) : ''}</span>
+            <button class="nova-icon-button" title={t.settings.agents.reconnect} aria-label={t.settings.agents.reconnectLabel} onclick={reconnect}><Icon icon="arrow-clockwise" /></button>
         </div>
         {#if status.error && status.state !== 'connected'}
-            <p class="hint error-detail">Browser says: <code>{status.error}</code></p>
+            <p class="hint error-detail">{t.settings.agents.browserSays} <code>{status.error}</code></p>
         {/if}
 
-        <div class="snippet-label">Apps</div>
+        <div class="snippet-label">{t.settings.agents.apps}</div>
         {#if agents.length}
             <ul class="agents">
                 {#each agents as agent (agent.id)}
                     <li class={agent.state}>
-                        <span class={`codicon codicon-${STATES[agent.state].icon}`} aria-hidden="true"></span>
+                        <span class="lead"><Icon icon={STATES[agent.state]} /></span>
                         <span class="agent-name">{agent.name}</span>
-                        <span class="agent-state">{STATES[agent.state].text}</span>
+                        <span class="agent-state">{t.settings.agents.states[agent.state]}</span>
                         {#if agent.state === 'always' || agent.state === 'session'}
-                            <button class="nova-icon-button codicon codicon-circle-slash" title="Block" aria-label={`Block ${agent.name}`} onclick={() => block(agent)}></button>
+                            <button class="nova-icon-button" title={t.settings.agents.block} aria-label={t.settings.agents.blockLabel(agent.name)} onclick={() => block(agent)}><Icon icon="slash-circle" /></button>
                         {/if}
-                        <button class="nova-icon-button codicon codicon-close" title="Forget: ask again next time" aria-label={`Forget ${agent.name}`} onclick={() => forgetAgent(agent.id)}></button>
+                        <button class="nova-icon-button" title={t.settings.agents.forget} aria-label={t.settings.agents.forgetLabel(agent.name)} onclick={() => forgetAgent(agent.id)}><Icon icon="x-lg" /></button>
                     </li>
                 {/each}
             </ul>
         {:else}
-            <p class="hint">None yet. The first time an app wants to use the browser, Nova asks you.</p>
+            <p class="hint">{t.settings.agents.none}</p>
         {/if}
 
         {#if status.state === 'not-installed'}
-            <p class="hint">Apps reach the browser through a small helper program. Nova AI for VS Code and the Nova CLI install it for you; to install it yourself, run this once in a terminal (needs Node.js 20+), restart the browser and press reconnect:</p>
+            <p class="hint">{t.settings.agents.install}</p>
             <div class="snippet">
                 <code>{INSTALL}</code>
-                <button class="nova-icon-button codicon codicon-{copied === 'install' ? 'check' : 'copy'}" title="Copy" aria-label="Copy install command" onclick={() => copy('install', INSTALL)}></button>
+                <button class="nova-icon-button" title={t.common.copy} aria-label={t.settings.agents.copyInstall} onclick={() => copy('install', INSTALL)}><Icon icon={copied === 'install' ? 'check-lg' : 'clipboard'} /></button>
             </div>
         {:else}
             <details>
-                <summary>Set up another app</summary>
-                <p class="hint">Nova AI uses this browser through the <code>nova-browser</code> skill. Other apps can use the skill or connect over MCP:</p>
+                <summary>{t.settings.agents.setUp}</summary>
+                <p class="hint">{#each t.settings.agents.setUpHint.split('{skill}') as part, index (index)}{#if index}<code>nova-browser</code>{/if}{part}{/each}</p>
                 {#each snippets as snippet (snippet.id)}
-                    <div class="snippet-label">{snippet.label}</div>
+                    <div class="snippet-label">{snippetLabel(snippet)}</div>
                     <div class="snippet">
                         <code>{snippet.text}</code>
-                        <button class="nova-icon-button codicon codicon-{copied === snippet.id ? 'check' : 'copy'}" title="Copy" aria-label={`Copy ${snippet.label} config`} onclick={() => copy(snippet.id, snippet.text)}></button>
+                        <button class="nova-icon-button" title={t.common.copy} aria-label={t.settings.agents.copyConfig(snippetLabel(snippet))} onclick={() => copy(snippet.id, snippet.text)}><Icon icon={copied === snippet.id ? 'check-lg' : 'clipboard'} /></button>
                     </div>
                 {/each}
             </details>
@@ -160,11 +164,11 @@
     gap: 6px;
     color: var(--nova-muted);
 
-    &.connected .codicon:first-child {
+    &.connected .lead {
       color: var(--nova-success);
     }
 
-    &.not-installed .codicon:first-child {
+    &.not-installed .lead {
       color: var(--nova-warning);
     }
   }
@@ -220,13 +224,13 @@
       padding: 2px 0;
     }
 
-    .always .codicon:first-child,
-    .session .codicon:first-child {
+    .always .lead,
+    .session .lead {
       color: var(--nova-success);
     }
 
-    .blocked .codicon:first-child,
-    .denied .codicon:first-child {
+    .blocked .lead,
+    .denied .lead {
       color: var(--nova-error);
     }
   }

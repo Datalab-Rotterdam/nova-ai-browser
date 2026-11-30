@@ -35,7 +35,7 @@ test('Nova completes a task in the fixture page from the side panel', async () =
         channel: process.env.NOVA_E2E_CHANNEL || 'chromium',
         headless: !process.env.NOVA_E2E_HEADED,
         viewport: null,
-        args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`, '--window-size=1280,900']
+        args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`, '--lang=en-US', '--window-size=1280,900']
     });
     try {
         const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
@@ -85,7 +85,7 @@ test('the user can steer a running task and queue a follow-up', async () => {
         channel: process.env.NOVA_E2E_CHANNEL || 'chromium',
         headless: !process.env.NOVA_E2E_HEADED,
         viewport: null,
-        args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`, '--window-size=1280,900']
+        args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`, '--lang=en-US', '--window-size=1280,900']
     });
     try {
         const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');

@@ -1,0 +1,18 @@
+{
+    "name": {
+        "message": "Nova AI",
+        "description": "The extension's name."
+    },
+    "description": {
+        "message": "Let Nova AI use your browser: it clicks, types and reads pages while you watch its cursor.",
+        "description": "Store and extensions page description, at most 132 characters."
+    },
+    "actionTitle": {
+        "message": "Open Nova AI",
+        "description": "Tooltip of the toolbar button."
+    },
+    "togglePanel": {
+        "message": "Open or close the Nova AI side panel",
+        "description": "Keyboard shortcut description."
+    }
+}

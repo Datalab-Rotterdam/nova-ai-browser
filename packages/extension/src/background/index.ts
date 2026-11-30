@@ -9,6 +9,7 @@ import { onSettingsChanged } from '../lib/settings';
 import type { WatchRequest } from '../lib/watches';
 import { connectHost, disconnectHost, hostStatus, notifyHost, setToolRunner } from './native';
 import './entrypoints';
+import { setPanelWindows } from './handoff';
 import './schedule';
 import { blockExternalCallers, callTool } from './tools';
 import { handleWatchRequest } from './watches';
@@ -28,6 +29,7 @@ function broadcast(event: PanelEvent): boolean {
 }
 
 setPanelBroadcast(broadcast);
+setPanelWindows(() => [...new Set(panelWindows.values())]);
 
 /** Stops whatever is driving the browser: the side panel run, and MCP/ACP callers through listeners. */
 export async function stopAgent(reason: string): Promise<void> {
@@ -134,7 +136,7 @@ chrome.runtime.onConnect.addListener((port) => {
     });
 });
 
-type ExtraRequest = { type: 'tabs/add-current' } | { type: 'tabs/release' } | { type: 'host/connect' } | { type: 'host/status' };
+type ExtraRequest = { type: 'tabs/add-current'; tabId?: number } | { type: 'tabs/release' } | { type: 'host/connect' } | { type: 'host/status' };
 
 chrome.runtime.onMessage.addListener((message: PanelRequest | OverlayEvent | ExtraRequest | WatchRequest, sender, sendResponse) => {
     if (message?.type !== 'overlay/stop' && !fromExtensionPage(sender)) return false;
@@ -170,7 +172,7 @@ chrome.runtime.onMessage.addListener((message: PanelRequest | OverlayEvent | Ext
             void releaseTabs().then(() => sendResponse({ ok: true }), (error: unknown) => sendResponse({ ok: false, error: String(error) }));
             return true;
         case 'tabs/add-current':
-            void chrome.tabs.query({ active: true, lastFocusedWindow: true })
+            void (message.tabId !== undefined ? Promise.resolve([{ id: message.tabId }]) : chrome.tabs.query({ active: true, lastFocusedWindow: true }))
                 .then(([tab]) => tab?.id !== undefined ? addTabToGroup(tab.id) : undefined)
                 .then(() => sendResponse({ ok: true }), (error: unknown) => sendResponse({ ok: false, error: String(error) }));
             return true;
