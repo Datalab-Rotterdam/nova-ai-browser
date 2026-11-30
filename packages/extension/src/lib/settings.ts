@@ -21,13 +21,9 @@ export const PERMISSION_OPTIONS: readonly { mode: ApprovalMode; icon: Icons }[] 
     { mode: 'autoAll', icon: 'exclamation-triangle' }
 ];
 
-/** "browser": Nova uses the browser tools; "chat": a plain chat, Nova does not touch the browser. */
+/** "browser": Nova uses the browser tools; "chat": a plain chat ("No browser" under Access), Nova does not touch the browser. */
 export type ChatMode = 'browser' | 'chat';
 
-export const CHAT_MODE_OPTIONS: readonly { mode: ChatMode; icon: Icons }[] = [
-    { mode: 'browser', icon: 'globe2' },
-    { mode: 'chat', icon: 'chat-dots' }
-];
 
 export interface Settings {
     apiKey: string;

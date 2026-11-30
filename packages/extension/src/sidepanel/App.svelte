@@ -24,7 +24,7 @@
     import ToolCard from './components/ToolCard.svelte';
     import ImageViewer from './components/ImageViewer.svelte';
     import { openImage } from './viewer.svelte';
-    import type { Attachment } from './attachments';
+    import { fileIcon, type Attachment } from './attachments';
     import ToolTester from './components/ToolTester.svelte';
     import ChatsView from './views/ChatsView.svelte';
     import ConnectView from './views/ConnectView.svelte';
@@ -313,6 +313,19 @@
         await chat.edit(item, expandShortcut(text, shortcuts) ?? text, settings);
     }
 
+    /** The last answer of the chat: it can be generated again. */
+    const lastAnswerId = $derived.by(() => {
+        const last = chat.items.findLast((item) => item.kind === 'assistant' || item.kind === 'user');
+        return last?.kind === 'assistant' ? last.id : undefined;
+    });
+
+    /** Answers the last message again, with the model and settings chosen now. */
+    async function regenerate() {
+        follow();
+        if (settings.chatMode !== 'chat') await currentTab.share();
+        await chat.regenerate(settings);
+    }
+
     /** Grows the edit box with its text, focuses it and puts the caret at the end. */
     function editBox(node: HTMLTextAreaElement) {
         const fit = () => {
@@ -477,7 +490,7 @@
                                                                     </button>
                                                                 {:else}
                                                                     <span class="sent-file" title={attachment.truncated ? `${attachment.name} · ${t.panel.attach.truncated}` : attachment.name}>
-                                                                        <Icon icon={attachment.name.toLowerCase().endsWith('.pdf') ? 'file-earmark-pdf' : attachment.name.toLowerCase().endsWith('.docx') ? 'file-earmark-word' : 'file-earmark-text'} /><span>{attachment.name}</span>
+                                                                        <Icon icon={fileIcon(attachment.name)} /><span>{attachment.name}</span>
                                                                     </span>
                                                                 {/if}
                                                             </li>
@@ -501,6 +514,10 @@
                                         {#if !streaming}
                                             <div class="actions">
                                                 <button class="nova-icon-button" title={t.common.copy} aria-label={t.panel.copyAnswer} onclick={() => copy(item.text.trim())}><Icon icon="clipboard" /></button>
+                                                {#if item.id === lastAnswerId && !chat.running}
+                                                    <button class="nova-icon-button" aria-label={t.panel.regenerate.button} onclick={() => void regenerate()}
+                                                            title={settings.chatMode === 'chat' ? t.panel.regenerate.button : `${t.panel.regenerate.button}\n${t.panel.regenerate.hint}`}><Icon icon="arrow-clockwise" /></button>
+                                                {/if}
                                             </div>
                                         {/if}
                                     </div>

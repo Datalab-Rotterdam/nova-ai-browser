@@ -78,6 +78,15 @@ export interface FileInputInfo {
     accept: string;
 }
 
+/** A file the side panel hands to upload_file (`files`): one the user added to the chat. */
+export interface UploadedFile {
+    name: string;
+    /** MIME type. */
+    type: string;
+    /** The bytes, base64. */
+    data: string;
+}
+
 export interface ResolvedRef {
     /** Center of the element in CSS pixels of the top-level viewport. */
     x: number;

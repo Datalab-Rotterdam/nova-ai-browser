@@ -1,13 +1,14 @@
 <script lang="ts">
     /**
-     * The options of the message box behind one button, like the "+" menu of Nova AI Desktop's
-     * composer: the mode, whether Nova may use this tab, the permissions, and what the chat used.
+     * The "+" menu of the message box, as Nova AI Desktop's composer: adding files and images first,
+     * then what Nova may use (this tab, no tab, no browser), the permissions, and what the chat used.
      * The box itself then shows only the model and what differs from the usual.
      */
     import { formatCost, formatTokens, type Usage } from '@datalabrotterdam/nova-ai-browser-protocol';
     import Icon, { type Icons } from '$lib/client-lib/components/icons/Icon.svelte';
     import { t } from '$lib/i18n/index.svelte';
-    import { CHAT_MODE_OPTIONS, PERMISSION_OPTIONS, type ApprovalMode, type ChatMode } from '../../lib/settings';
+    import { PERMISSION_OPTIONS, type ApprovalMode, type ChatMode } from '../../lib/settings';
+    import { accessOf, accessOptions, setAccess } from '../access';
     import type { CurrentTab } from '../currentTab.svelte';
     import Tip from './Tip.svelte';
 
@@ -19,11 +20,13 @@
         currentTab: CurrentTab;
         usage: Usage;
         vision: boolean;
-        /** Opens the file picker for photos and documents (Nova AI Desktop's "Add files"). */
-        onattach?: () => void;
+        /** Opens the file picker for documents (Nova AI Desktop's "Add files"); without it, adding is off. */
+        onaddfiles?: () => void;
+        /** Opens the file picker for images ("Add images"); only offered when the model can see. */
+        onaddimages?: () => void;
     }
 
-    let { chatMode, onchatmode, approvalMode, onapprovalmode, currentTab, usage, vision, onattach }: Props = $props();
+    let { chatMode, onchatmode, approvalMode, onapprovalmode, currentTab, usage, vision, onaddfiles, onaddimages }: Props = $props();
 
     let open = $state(false);
     let wrap: HTMLElement | undefined = $state();
@@ -40,18 +43,15 @@
         pick: () => void;
     }
 
-    const modeRows = $derived<Row[]>(CHAT_MODE_OPTIONS.map((option) => ({
-        key: option.mode,
+    const access = $derived(accessOf(chatMode, currentTab));
+    const accessRows = $derived<Row[]>(accessOptions(currentTab).map((option) => ({
+        key: option.value,
         icon: option.icon,
-        label: t.panel.mode[option.mode],
-        hint: option.mode === 'browser' ? t.panel.mode.browserHint : t.panel.mode.chatHint,
-        checked: chatMode === option.mode,
-        pick: () => onchatmode(option.mode)
+        label: option.long,
+        hint: option.description,
+        checked: access === option.value,
+        pick: () => setAccess(option.value, currentTab, onchatmode)
     })));
-    const tabRows = $derived<Row[]>([
-        { key: 'allowed', icon: 'window', label: t.panel.tab.allowed, hint: t.panel.tab.allowedHint(currentTab.host), checked: currentTab.allowed, pick: () => void currentTab.setAllowed(true) },
-        { key: 'private', icon: 'eye-slash', label: t.panel.tab.private, hint: t.panel.tab.privateHint(currentTab.host), checked: !currentTab.allowed, pick: () => void currentTab.setAllowed(false) }
-    ]);
     const permissionRows = $derived<Row[]>(PERMISSION_OPTIONS.map((option) => ({
         key: option.mode,
         icon: option.icon,
@@ -140,33 +140,34 @@
 <div class="drop" bind:this={wrap}>
     <button bind:this={trigger} class="trigger" type="button" aria-haspopup="menu" aria-expanded={open} aria-label={t.panel.menu.button}
             onclick={() => (open = !open)}>
-        <Icon icon="sliders" />
+        <Icon icon="plus-lg" />
     </button>
     {#if trigger}<Tip target={trigger} hidden={open} label={t.panel.menu.button} detail={browsing ? t.panel.menu.hintBrowser : t.panel.menu.hintChat} />{/if}
     {#if open}
         <!-- svelte-ignore a11y_interactive_supports_focus -->
         <div class="pop" role="menu" aria-label={t.panel.menu.button} onkeydown={onKey} use:fit>
-            {#if onattach}
+            {#if onaddfiles}
                 <div class="section">
-                    <button class="row" type="button" role="menuitem" data-menu-item onclick={() => { open = false; onattach(); }}>
+                    <button class="row" type="button" role="menuitem" data-menu-item onclick={() => { open = false; onaddfiles(); }}>
                         <Icon class="lead" icon="paperclip" />
                         <span class="text">
-                            <span class="name">{t.panel.attach.add}</span>
-                            <span class="desc">{t.panel.attach.addHint}</span>
+                            <span class="name">{t.panel.attach.addFiles}</span>
+                            <span class="desc">{t.panel.attach.addFilesHint}</span>
                         </span>
                     </button>
+                    {#if vision && onaddimages}
+                        <button class="row" type="button" role="menuitem" data-menu-item onclick={() => { open = false; onaddimages(); }}>
+                            <Icon class="lead" icon="image" />
+                            <span class="text">
+                                <span class="name">{t.panel.attach.addImages}</span>
+                                <span class="desc">{t.panel.attach.addImagesHint}</span>
+                            </span>
+                        </button>
+                    {/if}
                 </div>
             {/if}
-            {@render section(t.panel.mode.name, modeRows)}
+            {@render section(t.panel.tab.name, accessRows)}
             {#if browsing}
-                {#if currentTab.tab && currentTab.usable}
-                    {@render section(t.panel.tab.name, tabRows)}
-                {:else if currentTab.tab}
-                    <div class="section">
-                        <div class="heading">{t.panel.tab.name}</div>
-                        <p class="note"><Icon icon="slash-circle" />{t.panel.tab.unusableHint}</p>
-                    </div>
-                {/if}
                 {@render section(t.panel.permissions.name, permissionRows)}
             {/if}
             <div class="footer">
@@ -293,15 +294,6 @@
     color: var(--color-text-muted);
     font-size: 0.75rem;
     overflow-wrap: anywhere;
-  }
-
-  .note {
-    display: flex;
-    gap: 0.5rem;
-    align-items: baseline;
-    padding: 0.2rem 0.65rem 0.45rem;
-    color: var(--color-text-muted);
-    font-size: 0.78rem;
   }
 
   .footer {

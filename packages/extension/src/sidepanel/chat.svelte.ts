@@ -10,6 +10,7 @@ import { NovaBrowserAgent, type ToolCall } from './agent/loop';
 import { rewindHistory } from './rewind';
 import { effortToSend } from '../lib/effort';
 import { promptContent, type Attachment } from './attachments';
+import { attachmentFiles, UPLOAD_FILE } from './agent/upload';
 
 export type ChatItem =
     /** `steered`: sent while Nova was working and handed to it at its next step. */
@@ -340,6 +341,17 @@ export class ChatSession {
         await this.send(text, settings, item.attachments);
     }
 
+    /**
+     * Answers the last message again (with the model and settings chosen now): as editing it
+     * without changes. A message sent to steer belongs to the run before it, so that run's
+     * message is sent again.
+     */
+    async regenerate(settings: Settings): Promise<void> {
+        const item = this.items.findLast((candidate): candidate is Extract<ChatItem, { kind: 'user' }> =>
+            candidate.kind === 'user' && !candidate.steered);
+        if (item) await this.edit(item, item.text, settings);
+    }
+
     dismissTodos(): void {
         this.todos = [];
         this.save();
@@ -431,6 +443,18 @@ export class ChatSession {
         setTimeout(() => void this.run(next.text, settings, next.mode === 'steer', next.attachments), 0);
     }
 
+    /** A browser tool; upload_file with `attachments` gets the bytes of the files the user added. */
+    private async runTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+        if (name !== UPLOAD_FILE || args.attachments === undefined) return callTool(name, args, 'sidepanel');
+        const added = this.items.flatMap((item) => (item.kind === 'user' ? item.attachments ?? [] : []));
+        try {
+            const { attachments, ...rest } = args;
+            return await callTool(name, { ...rest, files: await attachmentFiles(attachments, added) }, 'sidepanel');
+        } catch (error) {
+            return errorResult(error instanceof Error ? error.message : String(error));
+        }
+    }
+
     private async run(prompt: string, settings: Settings, steered: boolean, attachments: Attachment[] = []): Promise<void> {
         if (this.running) return;
         this.lastSettings = settings;
@@ -454,7 +478,7 @@ export class ChatSession {
                 contextWindow,
                 effort,
                 maxRounds: settings.maxRounds,
-                runTool: (call) => callTool(call.name, call.args, 'sidepanel'),
+                runTool: (call) => this.runTool(call.name, call.args),
                 readOnly: () => this.readOnlyMode,
                 browser: () => this.browserMode,
                 ask: (question, signal) => this.ask(question, signal),

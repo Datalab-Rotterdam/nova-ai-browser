@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { hasAttachments, promptContent, promptText, type Attachment } from '../src/sidepanel/attachments';
 import { rewindHistory } from '../src/sidepanel/rewind';
 
-const doc: Attachment = { kind: 'document', name: 'notes "v2".md', text: 'Buy tulips.' };
-const photo: Attachment = { kind: 'image', name: 'garden.jpg', url: 'data:image/jpeg;base64,AAAA' };
+const doc: Attachment = { kind: 'document', id: 'd1', name: 'notes "v2".md', text: 'Buy tulips.' };
+const photo: Attachment = { kind: 'image', id: 'p1', name: 'garden.jpg', url: 'data:image/jpeg;base64,AAAA' };
 
 describe('attachments in the prompt', () => {
     it('stays plain text without attachments', () => {

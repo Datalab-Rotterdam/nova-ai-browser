@@ -36,6 +36,7 @@ import { hasAttachments } from '../attachments';
 import { readOnlyRefusal } from './readonly';
 import { t } from '../../lib/i18n/core';
 import { parseTodos, TODO_WRITE, TODO_WRITE_TOOL, todosText, type TodoItem } from './todos';
+import { panelUploadTool, UPLOAD_FILE } from './upload';
 
 const KEPT_IMAGES = 2;
 /** Starts a user message that steered a running answer; such messages are not the user's own prompts. */
@@ -116,7 +117,8 @@ export class NovaBrowserAgent {
         this.contextWindow = options.contextWindow ?? DEFAULT_CONTEXT_WINDOW;
         // Panel-only tools come with the panel's callbacks; external agents never see them.
         this.browserTools = [
-            ...(PAGE_SCRIPTS ? TOOL_DEFINITIONS : TOOL_DEFINITIONS.filter((tool) => tool.name !== 'javascript_tool')),
+            ...(PAGE_SCRIPTS ? TOOL_DEFINITIONS : TOOL_DEFINITIONS.filter((tool) => tool.name !== 'javascript_tool'))
+                .map((tool) => (tool.name === UPLOAD_FILE ? panelUploadTool(tool) : tool)),
             ...(options.ask ? [ASK_USER_TOOL] : []),
             ...(options.setTodos ? [TODO_WRITE_TOOL] : [])
         ];

@@ -4,9 +4,9 @@ import { t } from '../lib/i18n/core';
 
 export type Attachment =
     /** `url`: a data URL. */
-    | { kind: 'image'; name: string; url: string }
+    | { kind: 'image'; id: string; name: string; url: string }
     /** `truncated`: the text was cut to `MAXIMUM_DOCUMENT_CHARACTERS`. */
-    | { kind: 'document'; name: string; text: string; truncated?: boolean };
+    | { kind: 'document'; id: string; name: string; text: string; truncated?: boolean };
 
 export const MAXIMUM_IMAGES = 4;
 export const MAXIMUM_DOCUMENTS = 5;
@@ -18,24 +18,52 @@ const MAXIMUM_IMAGE_SIDE = 2048;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const TEXT_EXTENSIONS = ['.txt', '.md', '.markdown', '.csv', '.tsv', '.json', '.xml', '.html', '.htm', '.log', '.yaml', '.yml', '.ini', '.rtf'];
 
-/** What the file picker offers. */
-export const ACCEPT = [...IMAGE_TYPES, '.pdf', '.docx', ...TEXT_EXTENSIONS, 'text/*'].join(',');
+const OFFICE_EXTENSIONS = ['.pdf', '.docx', '.xlsx', '.xlsm', '.pptx'];
+
+/** What the file pickers offer: "Add images" and "Add files". */
+export const IMAGE_ACCEPT = IMAGE_TYPES.join(',');
+export const DOCUMENT_ACCEPT = [...OFFICE_EXTENSIONS, ...TEXT_EXTENSIONS, 'text/*'].join(',');
+
+/**
+ * The files as the user added them, by attachment id, so Nova can upload one to a site
+ * (`upload_file` with `attachments`). Kept only while the panel is open: saved chats hold the
+ * text and images, not the files.
+ */
+const originals = new Map<string, File>();
+
+/** The file the user added for this attachment, while the panel has it. */
+export const originalFile = (attachment: Attachment): File | undefined => originals.get(attachment.id);
 
 const extension = (name: string) => {
     const dot = name.lastIndexOf('.');
     return dot < 0 ? '' : name.slice(dot).toLowerCase();
 };
 
+/** The Bootstrap icon of a document by its name. */
+export function fileIcon(name: string): 'file-earmark-pdf' | 'file-earmark-word' | 'file-earmark-excel' | 'file-earmark-ppt' | 'file-earmark-text' {
+    const type = extension(name);
+    if (type === '.pdf') return 'file-earmark-pdf';
+    if (type === '.docx') return 'file-earmark-word';
+    if (type === '.xlsx' || type === '.xlsm' || type === '.csv' || type === '.tsv') return 'file-earmark-excel';
+    if (type === '.pptx') return 'file-earmark-ppt';
+    return 'file-earmark-text';
+}
+
 export const isImageFile = (file: File) => IMAGE_TYPES.includes(file.type);
 
 /** Whether this is a file Nova can read as a document. */
 export const isDocumentFile = (file: File) =>
-    ['.pdf', '.docx', ...TEXT_EXTENSIONS].includes(extension(file.name)) || file.type.startsWith('text/');
+    [...OFFICE_EXTENSIONS, ...TEXT_EXTENSIONS].includes(extension(file.name)) || file.type.startsWith('text/');
 
 /** Reads a file the user added; throws with a message for the user when it cannot be used. */
 export async function readAttachment(file: File): Promise<Attachment> {
     if (file.size > MAXIMUM_FILE_BYTES) throw new Error(t.panel.attach.tooLarge(file.name));
-    if (isImageFile(file)) return { kind: 'image', name: file.name || 'image', url: await imageUrl(file) };
+    const id = crypto.randomUUID();
+    if (isImageFile(file)) {
+        const attachment: Attachment = { kind: 'image', id, name: file.name || 'image', url: await imageUrl(file) };
+        originals.set(id, file);
+        return attachment;
+    }
     if (!isDocumentFile(file)) throw new Error(t.panel.attach.unsupported(file.name));
     let text: string;
     try {
@@ -46,8 +74,10 @@ export async function readAttachment(file: File): Promise<Attachment> {
     text = text.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
     if (!text) throw new Error(t.panel.attach.noText(file.name));
     const truncated = text.length > MAXIMUM_DOCUMENT_CHARACTERS;
+    originals.set(id, file);
     return {
         kind: 'document',
+        id,
         name: file.name,
         text: truncated ? text.slice(0, MAXIMUM_DOCUMENT_CHARACTERS) : text,
         ...(truncated ? { truncated } : {})
@@ -62,6 +92,8 @@ async function documentText(file: File): Promise<string> {
         const mammoth = await import('mammoth');
         return (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value;
     }
+    if (type === '.xlsx' || type === '.xlsm') return (await import('./office')).spreadsheetText(await file.arrayBuffer());
+    if (type === '.pptx') return (await import('./office')).presentationText(await file.arrayBuffer());
     return file.text();
 }
 

@@ -1,7 +1,7 @@
 <script lang="ts" generics="T extends string">
     /**
      * A small menu under the message box that picks one of a few options, each with an icon and a
-     * line about it: the chat mode and the permissions. Ported from nova-ai-vscode's ModeMenu.
+     * line about it: what Nova may use (access) and the permissions. Ported from nova-ai-vscode's ModeMenu.
      */
     import Icon, { type Icons } from '$lib/client-lib/components/icons/Icon.svelte';
     import Tip from './Tip.svelte';

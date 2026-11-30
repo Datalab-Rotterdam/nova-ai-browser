@@ -30,6 +30,10 @@ export const en = {
         hint: 'Nova answers again from this message. What it already did in the browser is not undone.'
     },
     copyAnswer: 'Copy answer',
+    regenerate: {
+        button: 'Regenerate response',
+        hint: 'What Nova already did in the browser is not undone.'
+    },
     working: 'Working…',
     workingLabel: 'Nova is working',
     waitingForAnswer: 'Waiting for your answer…',
@@ -57,8 +61,10 @@ export const en = {
         textHint: 'Nova reads the page as text (model without vision)'
     },
     attach: {
-        add: 'Add photos and files',
-        addHint: 'Images, PDF, Word and text files. You can also drop or paste them.',
+        addFiles: 'Add files',
+        addFilesHint: 'PDF, Word, Excel, PowerPoint and text files. You can also drop or paste them.',
+        addImages: 'Add images',
+        addImagesHint: 'Photos and screenshots, for example to search with.',
         label: 'Attachments',
         remove: (name: string) => `Remove ${name}`,
         open: (name: string) => `View ${name}`,
@@ -66,7 +72,7 @@ export const en = {
         maxImages: (count: number) => `Attach at most ${count} images.`,
         maxDocuments: (count: number) => `Attach at most ${count} documents.`,
         tooLarge: (name: string) => `${name} is too large: files must be 20 MB or smaller.`,
-        unsupported: (name: string) => `${name} cannot be added. Use images (PNG, JPEG, WebP, GIF), PDF, Word (.docx) or text files.`,
+        unsupported: (name: string) => `${name} cannot be added. Use images (PNG, JPEG, WebP, GIF), PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx) or text files.`,
         unreadable: (name: string) => `${name} could not be read.`,
         noText: (name: string) => `${name} has no text Nova can read (a scanned PDF?). Add it as an image instead.`,
         noVision: 'This model cannot see images. Pick a model with vision, or remove the images.',
@@ -109,18 +115,10 @@ export const en = {
         remove: 'Remove from queue'
     },
     menu: {
-        button: 'Options',
-        hintBrowser: 'Files, mode, this tab, permissions and what this chat used',
-        hintChat: 'Files, mode and what this chat used',
+        button: 'Add to message',
+        hintBrowser: 'Files, images, access, permissions and what this chat used',
+        hintChat: 'Files, images, access and what this chat used',
         usage: 'This chat'
-    },
-    mode: {
-        name: 'Mode',
-        title: 'Whether Nova uses your browser or just chats',
-        browser: 'Browser',
-        browserHint: 'Nova reads pages, clicks and types in the Nova tab group',
-        chat: 'Chat',
-        chatHint: 'Just chat: Nova answers without using your browser'
     },
     permissions: {
         name: 'Permissions',
@@ -131,16 +129,18 @@ export const en = {
         autoAllHint: 'Uses any website without asking'
     },
     tab: {
-        name: 'This tab',
-        title: 'Whether Nova may use the tab you are looking at',
-        allowed: 'Can use this tab',
+        name: 'Access',
+        title: 'What Nova may use: this tab, other tabs, or no browser at all',
+        allowed: 'This tab',
         allowedHint: (host: string) => `Nova may read and use ${host} when you send a message`,
-        private: 'Tab is private',
-        privateHint: (host: string) => `Nova leaves ${host} alone`,
+        private: 'No tab',
+        privateHint: (host: string) => `Nova leaves ${host} alone, but can open tabs of its own`,
+        noBrowser: 'No browser',
+        noBrowserHint: 'Just chat: Nova answers without using your browser',
         unusable: 'No access to this page',
         unusableHint: 'Nova can’t use browser pages or extension stores. It opens a tab of its own instead.',
         thisPage: 'this page',
-        short: { allowed: 'This tab', private: 'Tab private', unusable: 'No access' },
+        short: { allowed: 'This tab', private: 'No tab', unusable: 'No access', noBrowser: 'Chat' },
         localFile: 'Local file'
     },
     model: {
@@ -308,6 +308,10 @@ export const nl: typeof en = {
         hint: 'Nova antwoordt opnieuw vanaf dit bericht. Wat het al in de browser deed, wordt niet teruggedraaid.'
     },
     copyAnswer: 'Antwoord kopiëren',
+    regenerate: {
+        button: 'Antwoord opnieuw genereren',
+        hint: 'Wat Nova al in de browser deed, wordt niet teruggedraaid.'
+    },
     working: 'Bezig…',
     workingLabel: 'Nova is bezig',
     waitingForAnswer: 'Wacht op je antwoord…',
@@ -335,8 +339,10 @@ export const nl: typeof en = {
         textHint: 'Nova leest de pagina als tekst (model zonder beeld)'
     },
     attach: {
-        add: 'Foto’s en bestanden toevoegen',
-        addHint: 'Afbeeldingen, PDF-, Word- en tekstbestanden. Je kunt ze ook slepen of plakken.',
+        addFiles: 'Bestanden toevoegen',
+        addFilesHint: 'PDF-, Word-, Excel-, PowerPoint- en tekstbestanden. Je kunt ze ook slepen of plakken.',
+        addImages: 'Afbeeldingen toevoegen',
+        addImagesHint: 'Foto’s en schermafbeeldingen, bijvoorbeeld om mee te zoeken.',
         label: 'Bijlagen',
         remove: (name: string) => `${name} verwijderen`,
         open: (name: string) => `${name} bekijken`,
@@ -344,7 +350,7 @@ export const nl: typeof en = {
         maxImages: (count: number) => `Voeg maximaal ${count} afbeeldingen toe.`,
         maxDocuments: (count: number) => `Voeg maximaal ${count} documenten toe.`,
         tooLarge: (name: string) => `${name} is te groot: bestanden mogen maximaal 20 MB zijn.`,
-        unsupported: (name: string) => `${name} kan niet worden toegevoegd. Gebruik afbeeldingen (PNG, JPEG, WebP, GIF), PDF, Word (.docx) of tekstbestanden.`,
+        unsupported: (name: string) => `${name} kan niet worden toegevoegd. Gebruik afbeeldingen (PNG, JPEG, WebP, GIF), PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx) of tekstbestanden.`,
         unreadable: (name: string) => `${name} kon niet worden gelezen.`,
         noText: (name: string) => `${name} bevat geen tekst die Nova kan lezen (een gescande PDF?). Voeg het dan als afbeelding toe.`,
         noVision: 'Dit model kan geen afbeeldingen zien. Kies een model met beeld, of haal de afbeeldingen weg.',
@@ -387,18 +393,10 @@ export const nl: typeof en = {
         remove: 'Uit de wachtrij halen'
     },
     menu: {
-        button: 'Opties',
-        hintBrowser: 'Bestanden, modus, deze tab, toestemming en wat deze chat gebruikte',
-        hintChat: 'Bestanden, modus en wat deze chat gebruikte',
+        button: 'Toevoegen aan bericht',
+        hintBrowser: 'Bestanden, afbeeldingen, toegang, toestemming en wat deze chat gebruikte',
+        hintChat: 'Bestanden, afbeeldingen, toegang en wat deze chat gebruikte',
         usage: 'Deze chat'
-    },
-    mode: {
-        name: 'Modus',
-        title: 'Of Nova je browser gebruikt of alleen chat',
-        browser: 'Browser',
-        browserHint: 'Nova leest pagina’s, klikt en typt in de tabgroep Nova',
-        chat: 'Chat',
-        chatHint: 'Gewoon chatten: Nova antwoordt zonder je browser te gebruiken'
     },
     permissions: {
         name: 'Toestemming',
@@ -409,16 +407,18 @@ export const nl: typeof en = {
         autoAllHint: 'Gebruikt elke website zonder te vragen'
     },
     tab: {
-        name: 'Deze tab',
-        title: 'Of Nova de tab mag gebruiken die je nu bekijkt',
-        allowed: 'Mag deze tab gebruiken',
+        name: 'Toegang',
+        title: 'Wat Nova mag gebruiken: deze tab, andere tabs of helemaal geen browser',
+        allowed: 'Deze tab',
         allowedHint: (host) => `Nova mag ${host} lezen en gebruiken als je een bericht stuurt`,
-        private: 'Tab is privé',
-        privateHint: (host) => `Nova blijft van ${host} af`,
+        private: 'Geen tab',
+        privateHint: (host) => `Nova blijft van ${host} af, maar kan zelf tabs openen`,
+        noBrowser: 'Geen browser',
+        noBrowserHint: 'Gewoon chatten: Nova antwoordt zonder je browser te gebruiken',
         unusable: 'Geen toegang tot deze pagina',
         unusableHint: 'Nova kan geen browserpagina’s of extensiewinkels gebruiken. Het opent dan een eigen tab.',
         thisPage: 'deze pagina',
-        short: { allowed: 'Deze tab', private: 'Tab privé', unusable: 'Geen toegang' },
+        short: { allowed: 'Deze tab', private: 'Geen tab', unusable: 'Geen toegang', noBrowser: 'Chat' },
         localFile: 'Lokaal bestand'
     },
     model: {

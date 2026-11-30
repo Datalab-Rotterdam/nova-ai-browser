@@ -1,9 +1,11 @@
 /**
- * upload_file: attaches local files to a file input through CDP (`DOM.setFileInputFiles`),
- * after the user confirmed the exact files. The content script marks the input with a one-off
- * token; the page's main world looks it up (through shadow roots and same-origin iframes).
+ * upload_file: attaches files to a file input, after the user confirmed the exact files. Local
+ * paths go through CDP (`DOM.setFileInputFiles`); files the user added to the side panel chat
+ * come as bytes (`files`, from the panel only) and are put in the input as a DataTransfer, with
+ * the input and change events a real pick fires. The content script marks the input with a
+ * one-off token; the page's main world looks it up (through shadow roots and same-origin iframes).
  */
-import { textResult, type FileInputInfo, type ToolResult } from '@datalabrotterdam/nova-ai-browser-protocol';
+import { textResult, type FileInputInfo, type ToolResult, type UploadedFile } from '@datalabrotterdam/nova-ai-browser-protocol';
 import { send } from '../cdp';
 import { overlay, pageRequest } from '../content';
 import { ensureUploadAllowed } from '../permissions';
@@ -41,16 +43,20 @@ const findInput = (token: string) => `(() => {
 
 export async function uploadFile(ctx: ToolContext, args: Record<string, unknown>): Promise<ToolResult> {
     if (typeof args.ref !== 'string') throw new Error('upload_file needs `ref` of the file input.');
-    const paths = parsePaths(args.paths);
+    // Only the side panel hands over file contents: it reads them from what the user added.
+    const files = ctx.caller === 'sidepanel' ? parseFiles(args.files) : [];
+    const paths = files.length && args.paths === undefined ? [] : parsePaths(args.paths);
+    const count = files.length + paths.length;
 
     const token = crypto.randomUUID();
     const input = await pageRequest<FileInputInfo>(ctx.tabId, { type: 'page/file-input', ref: args.ref, token });
-    if (paths.length > 1 && !input.multiple) {
-        throw new Error(`${input.description} takes one file; ${paths.length} were given.`);
+    if (count > 1 && !input.multiple) {
+        throw new Error(`${input.description} takes one file; ${count} were given.`);
     }
+    if (files.length && paths.length) throw new Error('Give either `attachments` or `paths`, not both.');
 
     await overlay(ctx.tabId, { type: 'overlay/label', label: 'Waiting for your OK to upload' });
-    await ensureUploadAllowed(ctx.tab.url ?? '', paths, ctx.caller, ctx.client);
+    await ensureUploadAllowed(ctx.tab.url ?? '', files.length ? files.map((file) => file.name) : paths, ctx.caller, ctx.client);
     await overlay(ctx.tabId, { type: 'overlay/label', label: 'Uploading' });
 
     const { result } = await send<{ result: RemoteObject }>(ctx.tabId, 'Runtime.evaluate', { expression: findInput(token) });
@@ -58,16 +64,17 @@ export async function uploadFile(ctx: ToolContext, args: Record<string, unknown>
         throw new Error('The file input disappeared before the upload. Find it again and retry.');
     }
     try {
-        await send(ctx.tabId, 'DOM.setFileInputFiles', { objectId: result.objectId, files: paths });
+        if (!files.length) await send(ctx.tabId, 'DOM.setFileInputFiles', { objectId: result.objectId, files: paths });
         const { result: attached } = await send<{ result: RemoteObject }>(ctx.tabId, 'Runtime.callFunctionOn', {
             objectId: result.objectId,
-            functionDeclaration: 'function () { this.removeAttribute("data-nova-upload"); return Array.from(this.files || [], (file) => ({ name: file.name, size: file.size })); }',
+            functionDeclaration: files.length ? SET_FILES : READ_FILES,
+            arguments: files.length ? [{ value: files }] : [],
             returnByValue: true
         });
-        const files = (attached.value ?? []) as Array<{ name: string; size: number }>;
-        const empty = files.filter((file) => file.size === 0).map((file) => file.name);
+        const done = (attached.value ?? []) as Array<{ name: string; size: number }>;
+        const empty = done.filter((file) => file.size === 0).map((file) => file.name);
         return textResult([
-            `Attached to ${input.description}: ${files.map((file) => `${file.name} (${formatSize(file.size)})`).join(', ') || paths.join(', ')}.`,
+            `Attached to ${input.description}: ${done.map((file) => `${file.name} (${formatSize(file.size)})`).join(', ') || paths.join(', ')}.`,
             ...(empty.length ? [`Warning: ${empty.join(', ')} ${empty.length === 1 ? 'is' : 'are'} empty; the path may be wrong.`] : []),
             ...(input.accept ? [`The input accepts: ${input.accept}.`] : []),
             'Check the page for a preview or an error before you submit.'
@@ -75,6 +82,36 @@ export async function uploadFile(ctx: ToolContext, args: Record<string, unknown>
     } finally {
         void send(ctx.tabId, 'Runtime.releaseObject', { objectId: result.objectId }).catch(() => undefined);
     }
+}
+
+const READ_FILES = 'function () { this.removeAttribute("data-nova-upload"); return Array.from(this.files || [], (file) => ({ name: file.name, size: file.size })); }';
+
+/** Puts the files in the input as a pick by the user would, then reads them back. */
+const SET_FILES = `function (files) {
+    const transfer = new DataTransfer();
+    for (const file of files) {
+        const binary = atob(file.data);
+        const bytes = new Uint8Array(binary.length);
+        for (let at = 0; at < binary.length; at++) bytes[at] = binary.charCodeAt(at);
+        transfer.items.add(new File([bytes], file.name, { type: file.type }));
+    }
+    this.files = transfer.files;
+    this.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    this.dispatchEvent(new Event('change', { bubbles: true }));
+    this.removeAttribute('data-nova-upload');
+    return Array.from(this.files || [], (file) => ({ name: file.name, size: file.size }));
+}`;
+
+const MAXIMUM_FILES = 10;
+
+/** The panel's files, checked. */
+function parseFiles(value: unknown): UploadedFile[] {
+    if (value === undefined) return [];
+    const files = (Array.isArray(value) ? value : []).filter((file): file is UploadedFile =>
+        !!file && typeof file === 'object' && typeof file.name === 'string' && typeof file.type === 'string' && typeof file.data === 'string');
+    if (!files.length) throw new Error('upload_file got no usable files.');
+    if (files.length > MAXIMUM_FILES) throw new Error(`At most ${MAXIMUM_FILES} files per upload.`);
+    return files;
 }
 
 function formatSize(bytes: number): string {

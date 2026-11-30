@@ -8,8 +8,8 @@ keep the two consistent.
 
 Nova AI lets an AI model use your browser for you: it reads pages, clicks, types and takes screenshots
 while you watch its cursor. It only acts on websites you allowed, in tabs of its own "Nova" tab group.
-When you send a message in Browser mode, the tab you are looking at joins that group, unless you keep it
-private (“Tab is private” under the message box). In Chat mode Nova does not use your browser at all.
+When you send a message, the tab you are looking at joins that group, unless you keep it
+private (“No tab” under Access in the message box). With “No browser” Nova does not use your browser at all.
 
 ## What data leaves your browser
 
@@ -20,6 +20,11 @@ When you send a message, the extension sends this to the **Nova AI API** at the 
   documents you add (the extension reads documents on your device and sends only their text);
 - the text, structure and screenshots of the pages Nova reads or acts on for that task;
 - the results of the actions Nova takes.
+
+A photo or file you add to the chat only goes to a website when Nova uploads it there for your task
+(for example to search with a photo), and only after you confirm that upload in the panel. The
+extension keeps the file itself only while the panel is open; saved chats hold the photos and the
+text of documents.
 
 When you dictate, the microphone records only while you dictate. The recording goes to the Nova AI
 API to be turned into text and is not kept by the extension.

@@ -4,7 +4,8 @@
     import { t } from '$lib/i18n/index.svelte';
     import { matchShortcuts, type Shortcut } from '@datalabrotterdam/nova-ai-browser-protocol';
     import type { ModelResponse } from '@datalabrotterdam/nova-sdk';
-    import { CHAT_MODE_OPTIONS, PERMISSION_OPTIONS, type ApprovalMode, type ChatMode } from '../../lib/settings';
+    import { PERMISSION_OPTIONS, type ApprovalMode, type ChatMode } from '../../lib/settings';
+    import { accessOf, accessOptions, setAccess } from '../access';
     import type { QueuedMessage } from '../chat.svelte';
     import ModelMenu from './ModelMenu.svelte';
     import ChoiceMenu from './ChoiceMenu.svelte';
@@ -13,7 +14,7 @@
     import DictationWave from './DictationWave.svelte';
     import { canRecord, Dictation } from '../dictation.svelte';
     import { clock, insertDictated } from '../dictated';
-    import { ACCEPT, isDocumentFile, isImageFile, MAXIMUM_DOCUMENTS, MAXIMUM_IMAGES, readAttachment, type Attachment } from '../attachments';
+    import { DOCUMENT_ACCEPT, fileIcon, IMAGE_ACCEPT, isDocumentFile, isImageFile, MAXIMUM_DOCUMENTS, MAXIMUM_IMAGES, readAttachment, type Attachment } from '../attachments';
     import { openImage } from '../viewer.svelte';
     import { tick } from 'svelte';
     import type { Usage } from '@datalabrotterdam/nova-ai-browser-protocol';
@@ -57,12 +58,6 @@
     let { running, asking = false, disabled, models, modelId, effort, vision, approvalMode, chatMode, value = $bindable(''), queue, shortcuts = [], onsend, onqueuemode, onqueueremove, onqueuesendnow, onstop, onmodel, oneffort, onapprovalmode, onchatmode, currentTab, usage, ontranscribe, onnotice }: Props = $props();
     const canDictate = $derived(Boolean(ontranscribe) && !disabled && canRecord());
     const browsing = $derived(chatMode === 'browser');
-    const modeOptions = $derived(CHAT_MODE_OPTIONS.map((option) => ({
-        value: option.mode,
-        label: t.panel.mode[option.mode],
-        description: option.mode === 'browser' ? t.panel.mode.browserHint : t.panel.mode.chatHint,
-        icon: option.icon
-    })));
     const permissionOptions = $derived(PERMISSION_OPTIONS.map((option) => ({
         value: option.mode,
         label: t.panel.permissions[option.mode],
@@ -70,8 +65,8 @@
         icon: option.icon,
         danger: option.mode === 'autoAll'
     })));
-    /** The current tab: Nova may use it (the default), it is private, or Nova cannot use the page at all. */
-    const tabValue = $derived(!currentTab.usable ? 'unusable' : currentTab.allowed ? 'allowed' : 'private');
+    /** What Nova may use: this tab (the default), no tab, or no browser at all. */
+    const access = $derived(accessOf(chatMode, currentTab));
     /**
      * Shows the chips next to the model as icons only while their names (or the model's) would be
      * cut off: measured on every resize and change, so it works for any language and model name.
@@ -94,11 +89,7 @@
     }
 
     // Short labels: the chip sits in the toolbar; the menu says the rest.
-    const tabOptions = $derived([
-        { value: 'allowed' as const, label: t.panel.tab.short.allowed, long: t.panel.tab.allowed, description: t.panel.tab.allowedHint(currentTab.host), icon: 'check-circle' as const, ok: true },
-        { value: 'private' as const, label: t.panel.tab.short.private, long: t.panel.tab.private, description: t.panel.tab.privateHint(currentTab.host), icon: 'eye-slash' as const },
-        ...(tabValue === 'unusable' ? [{ value: 'unusable' as const, label: t.panel.tab.short.unusable, long: t.panel.tab.unusable, description: t.panel.tab.unusableHint, icon: 'slash-circle' as const }] : [])
-    ]);
+    const accessChoices = $derived(accessOptions(currentTab));
     let textarea: HTMLTextAreaElement | undefined = $state();
 
     // Photos and documents for the next message, as Nova AI Desktop's composer takes them.
@@ -106,6 +97,7 @@
     /** Files still being read. */
     let reading = $state(0);
     let fileInput: HTMLInputElement | undefined = $state();
+    let imageInput: HTMLInputElement | undefined = $state();
     /** Files are dragged over the panel: letting go adds them. */
     let dropping = $state(false);
 
@@ -141,6 +133,11 @@
     }
 
     const hasFiles = (event: DragEvent) => Boolean(event.dataTransfer?.types.includes('Files'));
+
+    function onPicked(event: Event & { currentTarget: HTMLInputElement }) {
+        const input = event.currentTarget;
+        void addFiles([...(input.files ?? [])]).finally(() => (input.value = ''));
+    }
 
     function onPaste(event: ClipboardEvent) {
         const files = [...(event.clipboardData?.files ?? [])];
@@ -184,6 +181,7 @@
     );
 
     $effect(() => () => void dictation.cancel());
+    const recording = $derived(dictation.status === 'recording');
 
     /*
      * Holding Space dictates until it is let go; a short press still types a space. The space waits
@@ -363,7 +361,7 @@
                             </button>
                         {:else}
                             <Tip label={attachment.name} detail={attachment.truncated ? t.panel.attach.truncated : undefined}>
-                                <span class="file"><Icon icon={attachment.name.toLowerCase().endsWith('.pdf') ? 'file-earmark-pdf' : attachment.name.toLowerCase().endsWith('.docx') ? 'file-earmark-word' : 'file-earmark-text'} /><span class="file-name">{attachment.name}</span></span>
+                                <span class="file"><Icon icon={fileIcon(attachment.name)} /><span class="file-name">{attachment.name}</span></span>
                             </Tip>
                         {/if}
                         <button class="remove" type="button" aria-label={t.panel.attach.remove(attachment.name)} onclick={() => removeAttachment(index)}><Icon icon="x" /></button>
@@ -372,8 +370,8 @@
                 {#if reading}<li class="reading" role="status"><Icon icon="hourglass-split" />{t.panel.attach.reading}</li>{/if}
             </ul>
         {/if}
-        <input bind:this={fileInput} class="file-input" type="file" multiple accept={ACCEPT} tabindex="-1" aria-hidden="true"
-               onchange={(event) => { const input = event.currentTarget; void addFiles([...(input.files ?? [])]).finally(() => (input.value = '')); }} />
+        <input bind:this={fileInput} class="file-input" type="file" multiple accept={DOCUMENT_ACCEPT} tabindex="-1" aria-hidden="true" onchange={onPicked} />
+        <input bind:this={imageInput} class="file-input" type="file" multiple accept={IMAGE_ACCEPT} tabindex="-1" aria-hidden="true" onchange={onPicked} />
         <textarea
                 bind:this={textarea}
                 bind:value
@@ -391,18 +389,15 @@
         <div class="toolbar">
             <!-- One line, as Nova AI Desktop: options, the model, and only what differs from the usual. -->
             <div class="start" use:fitChips>
-                <ComposerMenu {chatMode} {onchatmode} {approvalMode} {onapprovalmode} {currentTab} {usage} {vision} onattach={disabled ? undefined : () => fileInput?.click()} />
+                <ComposerMenu {chatMode} {onchatmode} {approvalMode} {onapprovalmode} {currentTab} {usage} {vision} onaddfiles={disabled ? undefined : () => fileInput?.click()} onaddimages={() => imageInput?.click()} />
                 <ModelMenu {models} {modelId} {effort} {chatMode} {onmodel} {oneffort} />
-                {#if browsing}
-                    {#if currentTab.tab}
-                        <ChoiceMenu name={t.panel.tab.name} title={t.panel.tab.title} options={tabOptions} value={tabValue} disabled={tabValue === 'unusable'}
-                                    onchange={(next) => void currentTab.setAllowed(next === 'allowed')} />
-                    {/if}
-                    {#if approvalMode === 'autoAll'}
+                <!-- While dictating the recording takes their room (the + menu still has them). -->
+                {#if !recording}
+                    <ChoiceMenu name={t.panel.tab.name} title={t.panel.tab.title} options={accessChoices} value={access}
+                                onchange={(next) => setAccess(next, currentTab, onchatmode)} />
+                    {#if browsing && approvalMode === 'autoAll'}
                         <ChoiceMenu name={t.panel.permissions.name} title={t.panel.permissions.title} options={permissionOptions} value={approvalMode} onchange={onapprovalmode} />
                     {/if}
-                {:else}
-                    <ChoiceMenu name={t.panel.mode.name} title={t.panel.mode.title} options={modeOptions} value={chatMode} onchange={onchatmode} />
                 {/if}
             </div>
 
@@ -443,7 +438,8 @@
                             <Icon icon="stop-fill" />
                         </button>
                     </Tip>
-                {:else}
+                {:else if !recording}
+                    <!-- While recording, ✓ (stop and write it out) is the action. -->
                     <Tip label={t.panel.composer.sendHint} detail={t.panel.composer.sendDetail}>
                         <button class="send" type="submit" aria-label={t.panel.composer.send} disabled={!canSend}>
                             <Icon icon="arrow-up" />
