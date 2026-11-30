@@ -1,3 +1,11 @@
+# [1.8.0](https://github.com/Datalab-Rotterdam/nova-ai-browser/compare/v1.7.2...v1.8.0) (2026-11-30)
+
+
+### Features
+
+* **extension:** + menu, Excel/PowerPoint, uploads from the chat, access choice, regenerate ([84435ad](https://github.com/Datalab-Rotterdam/nova-ai-browser/commit/84435ad30412da3fc545d0a0c1f99f92620731fa))
+* **extension:** desktop look for the side panel, with dictation and attachments ([e747e03](https://github.com/Datalab-Rotterdam/nova-ai-browser/commit/e747e03d3fa36d026d56171312406e57c0fff86b))
+
 ## [1.7.2](https://github.com/Datalab-Rotterdam/nova-ai-browser/compare/v1.7.1...v1.7.2) (2026-11-26)
 
 
