@@ -1,0 +1,104 @@
+// The Nova platform's look (client-lib), as Nova AI Desktop has it: Poppins, its colours and
+// light/dark through `data-theme` on <html>. Used by the side panel and the settings page.
+@use '$lib/client-lib/styles/app' with (
+  $primary-color: #6633ee,
+  $secondary-color: #2ecc71
+);
+
+// The extension's own controls (.nova-input, .nova-button, ...) read --nova-* tokens; point them
+// at client-lib's tokens so they follow its theme.
+:root {
+  --nova-bg: var(--color-background-primary);
+  --nova-fg: var(--color-text-primary);
+  --nova-muted: var(--color-text-muted);
+  --nova-border: var(--color-border-primary);
+  --nova-subtle-border: var(--color-border-primary);
+  --nova-surface: var(--color-background-secondary);
+  --nova-hover: color-mix(in srgb, var(--color-text-primary) 7%, transparent);
+  --nova-hover-fg: var(--color-text-primary);
+  --nova-focus: var(--color-primary);
+  --nova-link: var(--color-primary);
+  --nova-link-active: color-mix(in srgb, var(--color-primary) 80%, var(--color-text-primary));
+  --nova-button-bg: var(--color-primary);
+  --nova-button-fg: var(--color-primary-contrast);
+  --nova-button-hover: color-mix(in srgb, var(--color-primary) 88%, var(--color-background-primary));
+  --nova-secondary-bg: var(--color-background-tertiary);
+  --nova-secondary-fg: var(--color-text-primary);
+  --nova-secondary-hover: color-mix(in srgb, var(--color-text-primary) 10%, var(--color-background-tertiary));
+  --nova-input-bg: var(--color-background-tertiary);
+  --nova-input-fg: var(--color-text-primary);
+  --nova-input-border: var(--color-border-primary);
+  --nova-input-placeholder: var(--color-text-muted);
+  --nova-code-bg: var(--color-background-tertiary);
+  --nova-request-bg: var(--color-background-secondary);
+  --nova-badge-bg: var(--color-background-tertiary);
+  --nova-badge-fg: var(--color-text-primary);
+  --nova-error: var(--color-danger);
+  --nova-error-bg: color-mix(in srgb, var(--color-danger) 8%, transparent);
+  --nova-error-border: color-mix(in srgb, var(--color-danger) 45%, transparent);
+  --nova-success: var(--color-success);
+  --nova-warning: var(--color-warning);
+  --nova-radius: 0.4rem;
+  --nova-radius-large: 0.75rem;
+  --nova-font: 'Poppins', system-ui, sans-serif;
+  --nova-brand-primary: var(--color-primary);
+  --nova-brand-info: var(--color-info);
+  --nova-brand-secondary: var(--color-secondary);
+  --nova-brand-red: var(--color-danger);
+}
+
+body {
+  font-family: var(--nova-font);
+}
+
+// client-lib's Tooltip hides itself below 540px wide, meant for phones; the side panel is
+// narrower than that on every computer. With a mouse it shows here too, styled as client-lib does
+// above 540px. Touch screens keep it hidden. (Specific enough to beat its scoped `!important` rules.)
+@media (max-width: 539.98px) and (hover: hover) {
+  html .tooltip[role='tooltip'][popover]:popover-open {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    position: fixed;
+    z-index: 9999;
+    box-sizing: border-box;
+    max-width: min(20rem, calc(100vw - 1.25rem));
+    margin: 0;
+    padding: 0.375rem 0.625rem;
+    overflow: hidden;
+    border: var(--border, none);
+    border-radius: 0.5rem;
+    background-color: var(--bg, var(--color-background-secondary, #374151));
+    color: var(--text, var(--color-text-primary, white));
+    font-size: var(--tooltip-font-size, 0.75rem);
+    font-weight: var(--tooltip-font-weight, 500);
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    animation: nova-tooltip-in 0.15s ease-out;
+  }
+}
+
+@keyframes nova-tooltip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+// What a composer tooltip says: the name of the control, then what it does or is set to.
+.nova-tip {
+  display: grid;
+  gap: 0.15rem;
+
+  strong {
+    font-weight: 600;
+  }
+
+  span {
+    color: var(--color-text-secondary);
+    font-weight: 400;
+  }
+}

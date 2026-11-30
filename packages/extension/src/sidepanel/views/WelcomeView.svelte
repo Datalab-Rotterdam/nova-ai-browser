@@ -1,108 +1,143 @@
 <script lang="ts">
-    // Same layout as nova-ai-vscode's webview/src/views/WelcomeView.svelte.
+    /** The first screen of the panel, as Nova AI Desktop's connect screen: the brand and one card. */
+    import Button from '$lib/client-lib/components/actions/Button.svelte';
+    import Icon, { type Icons } from '$lib/client-lib/components/icons/Icon.svelte';
+    import { t } from '$lib/i18n/index.svelte';
     import datalabUrl from '../../assets/datalab-logo.svg?url';
     import markUrl from '../../assets/nova-mark.svg?url';
 
     let { onGetStarted }: { onGetStarted: () => void } = $props();
 
     const docsUrl = 'https://docs.datalabrotterdam.nl/services/nova-ai';
+
+    const FEATURES: { icon: Icons; key: keyof typeof t.onboarding.welcome.features }[] = [
+        { icon: 'cursor', key: 'cursor' },
+        { icon: 'collection', key: 'group' },
+        { icon: 'shield-check', key: 'asks' },
+        { icon: 'plug', key: 'apps' }
+    ];
 </script>
 
-<section class="welcome">
-    <div class="intro">
-        <span class="nova-mark logo" style:--mark-url={`url("${markUrl}")`} aria-hidden="true"></span>
-        <h1>Nova AI</h1>
-        <p>Let Nova use your browser: it reads pages, clicks and types while you watch.</p>
+<main class="connect-screen">
+    <div class="connect-brand">
+        <span class="nova-mark connect-mark" style:--mark-url={`url("${markUrl}")`} aria-hidden="true"></span>
+        <span>Nova AI</span>
     </div>
 
-    <ul class="features">
-        <li><span class="codicon codicon-target" aria-hidden="true"></span>See every step: Nova's cursor moves over the page</li>
-        <li><span class="codicon codicon-layers" aria-hidden="true"></span>Works only in the "Nova" tab group you give it</li>
-        <li><span class="codicon codicon-shield" aria-hidden="true"></span>Asks before using a new site; stop it any time</li>
-        <li><span class="codicon codicon-plug" aria-hidden="true"></span>Also usable from VS Code and other agents</li>
-    </ul>
+    <div class="connect-card">
+        <h1>{t.onboarding.welcome.title}</h1>
+        <p class="lead">{t.onboarding.welcome.lead}</p>
 
-    <div class="actions">
-        <button class="nova-button" onclick={onGetStarted}>Connect Nova AI</button>
-        <a href={docsUrl} target="_blank" rel="noreferrer">Read the documentation</a>
+        <ul class="features">
+            {#each FEATURES as feature (feature.icon)}
+                <li><span class="feature-icon"><Icon icon={feature.icon} /></span><span>{t.onboarding.welcome.features[feature.key]}</span></li>
+            {/each}
+        </ul>
+
+        <div class="actions">
+            <Button variant="primary" block onclick={onGetStarted}>{t.onboarding.welcome.connect}</Button>
+            <Button transparent flex href={docsUrl} target="_blank" rel="noreferrer">
+                {t.onboarding.welcome.docs}<Icon icon="box-arrow-up-right" margin="left" />
+            </Button>
+        </div>
     </div>
 
     <footer>
         <span class="nova-mark datalab" style:--mark-url={`url("${datalabUrl}")`} role="img" aria-label="DataLab Rotterdam"></span>
     </footer>
-</section>
+</main>
 
 <style lang="scss">
-  .welcome {
-    min-height: 100%;
+  .connect-screen {
     display: flex;
     flex-direction: column;
-    gap: 20px;
-    padding: 28px 20px 16px;
+    align-items: center;
+    min-height: 100%;
+    padding: 2.5rem 1rem 1rem;
   }
 
-  .intro {
-    display: grid;
-    justify-items: center;
-    gap: 8px;
-    text-align: center;
+  .connect-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: auto 0 1.25rem;
+    font-size: 1.45rem;
+    font-weight: 500;
   }
 
-  .logo {
-    width: 40px;
-    height: 40px;
-    color: var(--nova-fg);
+  .connect-mark {
+    width: 2.25rem;
+    height: 2.25rem;
+    color: var(--color-text-primary);
+  }
+
+  .connect-card {
+    width: min(100%, 26rem);
+    padding: 1.4rem;
+    border: 1px solid var(--color-border-primary);
+    border-radius: 1rem;
+    background: var(--color-background-secondary);
   }
 
   h1 {
-    margin: 4px 0 0;
-    font-size: 1.3em;
-    font-weight: 600;
+    margin: 0 0 0.5rem;
+    font-size: 1.25rem;
+    font-weight: 500;
   }
 
-  p {
-    max-width: 32ch;
-    color: var(--nova-muted);
+  .lead {
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    line-height: 1.55;
   }
 
   .features {
     display: grid;
-    gap: 10px;
-    margin: 0;
-    padding: 0;
+    gap: 0.85rem;
+    margin: 1.25rem 0 0;
+    padding: 1.25rem 0 0;
+    border-top: 1px solid var(--color-border-primary);
     list-style: none;
 
     li {
       display: grid;
-      grid-template-columns: 16px 1fr;
-      gap: 8px;
-      align-items: start;
-      color: var(--nova-fg);
+      grid-template-columns: 1.75rem 1fr;
+      gap: 0.75rem;
+      align-items: center;
+      color: var(--color-text-secondary);
+      font-size: 0.85rem;
+      line-height: 1.45;
     }
+  }
 
-    .codicon {
-      margin-top: 1px;
-      color: var(--nova-muted);
-    }
+  .feature-icon {
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+    font-size: 0.85rem;
   }
 
   .actions {
     display: grid;
-    justify-items: center;
-    gap: 10px;
+    gap: 0.35rem;
+    margin-top: 1.5rem;
   }
 
   footer {
-    margin-top: auto;
     display: flex;
     justify-content: center;
-    padding-top: 12px;
-    color: var(--nova-muted);
-    opacity: 0.7;
+    margin-top: auto;
+    padding-top: 2rem;
+    color: var(--color-text-muted);
+    opacity: 0.6;
   }
 
   .datalab {
-    width: 110px;
-    height: 32px;
+    width: 6.5rem;
+    height: 1.9rem;
   }
 </style>

@@ -1,15 +1,21 @@
-import { addUsage, EMPTY_USAGE, effortFor, errorResult, modelCapabilities, type PanelEvent, type ToolResult, type Usage } from '@datalabrotterdam/nova-ai-browser-protocol';
+import { addUsage, EMPTY_USAGE, errorResult, modelCapabilities, type PanelEvent, type ToolResult, type Usage } from '@datalabrotterdam/nova-ai-browser-protocol';
 import { NovaAI, NovaAIError, type ChatMessage, type ModelResponse } from '@datalabrotterdam/nova-sdk';
 import { answerPermission, callTool, releaseTabs, setAgentRunning } from '../lib/bridge';
 import { latestSession, loadSession, saveSession, type StoredSession } from '../lib/sessions';
 import { saveSettings, type Settings } from '../lib/settings';
+import { locale, t } from '../lib/i18n/core';
 import { ASK_USER, type Question } from './agent/ask';
 import { TODO_WRITE, type TodoItem } from './agent/todos';
 import { NovaBrowserAgent, type ToolCall } from './agent/loop';
+import { rewindHistory } from './rewind';
+import { effortToSend } from '../lib/effort';
+import { promptContent, type Attachment } from './attachments';
+import { attachmentFiles, UPLOAD_FILE } from './agent/upload';
 
 export type ChatItem =
     /** `steered`: sent while Nova was working and handed to it at its next step. */
-    | { kind: 'user'; id: number; text: string; steered?: boolean }
+    /** `attachments`: photos and documents sent with it. */
+    | { kind: 'user'; id: number; text: string; steered?: boolean; attachments?: Attachment[] }
     | { kind: 'assistant'; id: number; text: string }
     /** The model's reasoning; `durationMs` is set once it is done. */
     | { kind: 'thinking'; id: number; text: string; durationMs?: number }
@@ -48,9 +54,17 @@ export interface QueuedMessage {
     id: number;
     text: string;
     mode: 'steer' | 'queue';
+    /** Only a message without attachments can steer: steering is text the loop adds. */
+    attachments?: Attachment[];
 }
 
 let nextId = 1;
+
+/** Nova AI Desktop's dictation context: what language to expect, without forcing it. */
+const DICTATION_CONTEXT = {
+    nl: 'Dit is een dictatie, meestal in het Nederlands, soms met woorden of zinnen in een andere taal.',
+    en: 'This is dictation, usually in English, sometimes with words or sentences in another language.'
+} as const;
 
 type QuestionItem = Extract<ChatItem, { kind: 'question' }>;
 
@@ -69,6 +83,8 @@ export class ChatSession {
 
     /** Read-only ("Ask") mode, copied from the settings at every send so it applies to a running chat. */
     private readOnlyMode = false;
+    /** False in chat mode, copied from the settings at every send like `readOnlyMode`. */
+    private browserMode = true;
     private agent: NovaBrowserAgent | undefined;
     /** Set when the user pressed Stop: queued messages then wait instead of running automatically. */
     private stoppedByUser = false;
@@ -108,7 +124,7 @@ export class ChatSession {
         const items: ChatItem[] = [];
         for (const item of session.items) {
             // Prompts and tool calls that were open when the panel closed cannot finish any more.
-            if (item.kind === 'permission' && !item.answered) item.answered = 'Expired';
+            if (item.kind === 'permission' && !item.answered) item.answered = t.panel.permission.expired;
             if (item.kind === 'tool' && !item.result) item.result = errorResult('Interrupted: the side panel was closed.');
             if (item.kind === 'question' && item.status === 'pending') item.status = 'closed';
             // Chats saved before thinking had its own item kept it on the answer.
@@ -133,7 +149,7 @@ export class ChatSession {
         if (!first) return;
         void saveSession({
             id: this.sessionId,
-            title: first.text.slice(0, 80),
+            title: (first.text || first.attachments?.map((attachment) => attachment.name).join(', ') || '').slice(0, 80),
             createdAt: this.createdAt,
             updatedAt: Date.now(),
             model: this.lastSettings?.model ?? '',
@@ -166,8 +182,40 @@ export class ChatSession {
         } catch (error) {
             this.models = [];
             this.modelsError = error instanceof NovaAIError && error.status === 401
-                ? 'The API key was rejected.'
-                : `Could not load models: ${error instanceof Error ? error.message : String(error)}`;
+                ? t.panel.notices.modelsKeyRejected
+                : t.panel.notices.modelsFailed(error instanceof Error ? error.message : String(error));
+        }
+    }
+
+    /**
+     * The model that turns speech into text, as Nova AI Desktop picks it: Turbo first, since Nova
+     * runs it behind a proxy that cuts long audio in pauses.
+     */
+    get transcriptionModel(): string | undefined {
+        const hears = (model: ModelResponse) => (model.capabilities ?? []).some((item) => /transcription/i.test(item));
+        return (this.models.find((model) => hears(model) && /turbo/i.test(model.id)) ?? this.models.find(hears))?.id;
+    }
+
+    /** Turns a dictated recording into text with Nova's speech-to-text model. */
+    async transcribe(audio: Blob, settings: Settings): Promise<string> {
+        const model = this.transcriptionModel;
+        if (!model) throw new Error(t.panel.dictation.noModel);
+        const client = new NovaAI({ apiKey: settings.apiKey, baseUrl: settings.baseUrl, fetch: (input, init) => fetch(input, init) });
+        // A hint, not a forced language: speech in another language still comes through.
+        const prompt = DICTATION_CONTEXT[locale()];
+        const create = (withPrompt: boolean) => client.audio.transcriptions.create({
+            model,
+            file: audio,
+            filename: `dictation.${audio.type.includes('mp4') ? 'm4a' : 'webm'}`,
+            ...(withPrompt ? { prompt } : {})
+        });
+        try {
+            return String((await create(true)).text ?? '').trim();
+        } catch (error) {
+            // Nova's Whisper fails with a 500 on a recording without speech when a prompt comes
+            // along; without the prompt it hears nothing, as it should (as in Nova AI Desktop).
+            if (!(error instanceof NovaAIError) || error.status !== 500) throw error;
+            return String((await create(false)).text ?? '').trim();
         }
     }
 
@@ -192,8 +240,8 @@ export class ChatSession {
             return undefined;
         } catch (error) {
             return error instanceof NovaAIError && (error.status === 401 || error.status === 403)
-                ? 'Nova rejected this key. Check that it is active and has the models:read and llm:call scopes.'
-                : `Could not reach Nova: ${error instanceof Error ? error.message : String(error)}`;
+                ? t.panel.notices.keyRejected
+                : t.panel.notices.unreachable(error instanceof Error ? error.message : String(error));
         }
     }
 
@@ -240,17 +288,18 @@ export class ChatSession {
                 break;
             case 'permission/resolved':
                 for (const item of this.items) {
-                    if (item.kind === 'permission' && item.requestId === event.id && !item.answered) item.answered = event.timedOut ? 'No answer after 3 minutes: counted as denied' : 'answered';
+                    if (item.kind === 'permission' && item.requestId === event.id && !item.answered) item.answered = event.timedOut ? t.panel.permission.timedOut : t.panel.permission.answered;
                 }
                 break;
         }
     }
 
     async answer(item: Extract<ChatItem, { kind: 'permission' }>, decision: 'once' | 'always' | 'deny'): Promise<void> {
-        item.answered = decision === 'deny' ? 'Denied'
-            : decision === 'always' ? 'Always allowed'
-                : item.subject === 'agent' ? 'Allowed until the browser closes'
-                    : item.subject === 'upload' ? 'Upload allowed' : item.subject === 'action' ? 'Action allowed' : 'Allowed for this task';
+        const words = t.panel.permission;
+        item.answered = decision === 'deny' ? words.denied
+            : decision === 'always' ? words.alwaysAllowed
+                : item.subject === 'agent' ? words.allowedUntilClose
+                    : item.subject === 'upload' ? words.uploadAllowed : item.subject === 'action' ? words.actionAllowed : words.allowedForTask;
         await answerPermission(item.requestId, decision);
     }
 
@@ -273,6 +322,36 @@ export class ChatSession {
     }
 
     /** The user closed the task list; Nova's next update shows it again. */
+    /**
+     * Edits a message the user sent and runs again from there: the message and everything after
+     * it leave the chat (and the model's conversation), and the new text is sent in its place.
+     * What Nova already did in the browser stays done.
+     */
+    async edit(item: Extract<ChatItem, { kind: 'user' }>, text: string, settings: Settings): Promise<void> {
+        const index = this.items.findIndex((candidate) => candidate.id === item.id);
+        if (this.running || index < 0 || item.steered || (!text.trim() && !item.attachments?.length)) return;
+        const before = this.items.slice(0, index);
+        const history = rewindHistory(this.agent?.history ?? this.restoredHistory ?? [], before, item.text);
+        if (this.agent) this.agent.history.splice(0, this.agent.history.length, ...history);
+        else this.restoredHistory = history;
+        this.items = before;
+        this.queue = [];
+        this.todos = [];
+        this.save();
+        await this.send(text, settings, item.attachments);
+    }
+
+    /**
+     * Answers the last message again (with the model and settings chosen now): as editing it
+     * without changes. A message sent to steer belongs to the run before it, so that run's
+     * message is sent again.
+     */
+    async regenerate(settings: Settings): Promise<void> {
+        const item = this.items.findLast((candidate): candidate is Extract<ChatItem, { kind: 'user' }> =>
+            candidate.kind === 'user' && !candidate.steered);
+        if (item) await this.edit(item, item.text, settings);
+    }
+
     dismissTodos(): void {
         this.todos = [];
         this.save();
@@ -296,25 +375,32 @@ export class ChatSession {
     }
 
     /** Sends a message, or queues it as steering when Nova is already working. */
-    async send(text: string, settings: Settings): Promise<void> {
+    async send(text: string, settings: Settings, attachments: Attachment[] = []): Promise<void> {
         const prompt = text.trim();
-        if (!prompt) return;
+        if (!prompt && !attachments.length) return;
+        if (attachments.some((attachment) => attachment.kind === 'image') && !this.visionFor(settings)) {
+            this.notify(t.panel.attach.noVision, 'error');
+            return;
+        }
         this.readOnlyMode = settings.readOnly;
+        this.browserMode = settings.chatMode !== 'chat';
         // A pending question is answered by whatever the user types.
-        if (this.question) {
+        if (this.question && !attachments.length) {
             this.answerQuestion(this.question, prompt);
             return;
         }
         if (this.running) {
-            this.queue.push({ id: nextId++, text: prompt, mode: 'steer' });
+            this.queue.push(attachments.length
+                ? { id: nextId++, text: prompt, mode: 'queue', attachments }
+                : { id: nextId++, text: prompt, mode: 'steer' });
             return;
         }
         this.stoppedByUser = false;
-        await this.run(prompt, settings, false);
+        await this.run(prompt, settings, false, attachments);
     }
 
     setQueueMode(id: number, mode: QueuedMessage['mode']): void {
-        this.queue = this.queue.map((item) => (item.id === id ? { ...item, mode } : item));
+        this.queue = this.queue.map((item) => (item.id === id && !item.attachments?.length ? { ...item, mode } : item));
     }
 
     removeQueued(id: number): void {
@@ -327,11 +413,11 @@ export class ChatSession {
         if (!item) return;
         this.queue = this.queue.filter((candidate) => candidate !== item);
         if (this.running) {
-            this.queue = [{ ...item, mode: 'steer' }, ...this.queue];
+            this.queue = [item.attachments?.length ? item : { ...item, mode: 'steer' }, ...this.queue];
             return;
         }
         this.stoppedByUser = false;
-        await this.run(item.text, settings, false);
+        await this.run(item.text, settings, false, item.attachments);
     }
 
     /** Hands steering messages to the running loop and shows them in the transcript. */
@@ -354,21 +440,34 @@ export class ChatSession {
         const next = this.queue.find((item) => item.mode === 'steer') ?? this.queue[0];
         this.queue = this.queue.filter((item) => item !== next);
         const settings = this.lastSettings;
-        setTimeout(() => void this.run(next.text, settings, next.mode === 'steer'), 0);
+        setTimeout(() => void this.run(next.text, settings, next.mode === 'steer', next.attachments), 0);
     }
 
-    private async run(prompt: string, settings: Settings, steered: boolean): Promise<void> {
+    /** A browser tool; upload_file with `attachments` gets the bytes of the files the user added. */
+    private async runTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+        if (name !== UPLOAD_FILE || args.attachments === undefined) return callTool(name, args, 'sidepanel');
+        const added = this.items.flatMap((item) => (item.kind === 'user' ? item.attachments ?? [] : []));
+        try {
+            const { attachments, ...rest } = args;
+            return await callTool(name, { ...rest, files: await attachmentFiles(attachments, added) }, 'sidepanel');
+        } catch (error) {
+            return errorResult(error instanceof Error ? error.message : String(error));
+        }
+    }
+
+    private async run(prompt: string, settings: Settings, steered: boolean, attachments: Attachment[] = []): Promise<void> {
         if (this.running) return;
         this.lastSettings = settings;
+        this.browserMode = settings.chatMode !== 'chat';
         if (!settings.apiKey || !settings.model) {
-            this.push({ kind: 'notice', id: 0, text: 'Add your Nova API key and pick a model in Settings first.', tone: 'error' });
+            this.push({ kind: 'notice', id: 0, text: t.panel.notices.signInFirst, tone: 'error' });
             return;
         }
 
         const vision = this.visionFor(settings);
         const model = this.models.find((m) => m.id === settings.model);
         const contextWindow = model ? modelCapabilities(model).contextWindow : undefined;
-        const effort = effortFor(model, settings.effort);
+        const effort = effortToSend(model, settings.effort, settings.chatMode);
         const key = JSON.stringify([settings.apiKey, settings.baseUrl, settings.model, vision, contextWindow, effort, settings.maxRounds]);
         if (!this.agent || key !== this.agentKey) {
             this.agent = new NovaBrowserAgent({
@@ -379,8 +478,9 @@ export class ChatSession {
                 contextWindow,
                 effort,
                 maxRounds: settings.maxRounds,
-                runTool: (call) => callTool(call.name, call.args, 'sidepanel'),
+                runTool: (call) => this.runTool(call.name, call.args),
                 readOnly: () => this.readOnlyMode,
+                browser: () => this.browserMode,
                 ask: (question, signal) => this.ask(question, signal),
                 setTodos: (todos) => {
                     this.todos = todos;
@@ -394,11 +494,12 @@ export class ChatSession {
             this.restoredHistory = undefined;
         }
 
-        this.push({ kind: 'user', id: 0, text: prompt, ...(steered ? { steered } : {}) });
+        this.push({ kind: 'user', id: 0, text: prompt, ...(steered ? { steered } : {}), ...(attachments.length ? { attachments } : {}) });
         this.running = true;
         this.controller = new AbortController();
         const signal = this.controller.signal;
-        await setAgentRunning(true);
+        // A plain chat does not touch the browser, so the tabs show no "Nova is working".
+        if (this.browserMode) await setAgentRunning(true);
 
         // Thinking and answer text of the current model response, each its own item, in the order they arrive.
         let current: Extract<ChatItem, { kind: 'assistant' }> | undefined;
@@ -418,7 +519,7 @@ export class ChatSession {
         const toolItems = new Map<string, Extract<ChatItem, { kind: 'tool' }>>();
 
         try {
-            await this.agent.run(prompt, {
+            await this.agent.run(promptContent(prompt, attachments), {
                 text: (delta) => {
                     endThinking();
                     current ??= this.push({ kind: 'assistant', id: 0, text: '' }) as Extract<ChatItem, { kind: 'assistant' }>;
@@ -462,7 +563,7 @@ export class ChatSession {
         } catch (error) {
             if (!signal.aborted) {
                 const message = error instanceof NovaAIError
-                    ? `Nova API error (${error.status}): ${error.message}`
+                    ? t.panel.notices.apiError(error.status, error.message)
                     : error instanceof Error ? error.message : String(error);
                 this.push({ kind: 'notice', id: 0, text: message, tone: 'error' });
             }
@@ -483,3 +584,4 @@ export class ChatSession {
         return this.items[this.items.length - 1];
     }
 }
+

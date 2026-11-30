@@ -331,6 +331,45 @@ select.nova-input {
   }
 }
 
+// A small ring that turns while a step runs (as in Nova AI Desktop).
+.nova-spinner {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: nova-spin 0.8s linear infinite;
+}
+
+// A light sweep over a label while Nova works on it (as in Nova AI Desktop).
+.nova-working {
+  background: linear-gradient(90deg, var(--nova-muted) 0%, var(--nova-fg) 50%, var(--nova-muted) 100%) 0 0 / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: nova-sweep 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .nova-working {
+    background: none;
+    color: inherit;
+  }
+}
+
+@keyframes nova-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes nova-sweep {
+  to {
+    background-position: -200% 0;
+  }
+}
+
 @keyframes nova-pulse {
   0%,
   100% {

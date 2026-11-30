@@ -2,7 +2,7 @@
 // release/nova-ai-browser-extension.zip for the Chrome Web Store and Edge Add-ons. Fails on anything
 // the stores would reject, so CI catches it before a release does.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,8 +26,24 @@ if (!/^\d+(\.\d+){0,3}$/.test(manifest.version) || manifest.version.split('.').s
     problems.push(`version "${manifest.version}" is not 1-4 dot-separated integers up to 65535`);
 }
 if (manifest.version !== pkg.version) problems.push(`manifest version ${manifest.version} differs from package.json ${pkg.version}`);
-if (!manifest.name || manifest.name.length > 75) problems.push('name must be 1-75 characters');
-if (!manifest.description || manifest.description.length > 132) problems.push('description must be 1-132 characters');
+// Name and description come from _locales (__MSG_name__); check every language's text.
+const message = (value, locale) => {
+    const key = /^__MSG_(\w+)__$/.exec(value ?? '')?.[1];
+    if (!key) return value;
+    const file = join(dist, '_locales', locale, 'messages.json');
+    return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8'))[key]?.message : undefined;
+};
+const locales = manifest.default_locale && existsSync(join(dist, '_locales'))
+    ? readdirSync(join(dist, '_locales'))
+    : [undefined];
+if (manifest.default_locale && !locales.includes(manifest.default_locale)) problems.push(`_locales/${manifest.default_locale} is missing`);
+for (const locale of locales) {
+    const name = message(manifest.name, locale);
+    const description = message(manifest.description, locale);
+    const where = locale ? ` (${locale})` : '';
+    if (!name || name.length > 75) problems.push(`name must be 1-75 characters${where}`);
+    if (!description || description.length > 132) problems.push(`description must be 1-132 characters${where}`);
+}
 if (!manifest.icons?.['128']) problems.push('a 128px icon is required');
 
 // Every file the manifest points at must be in the package.

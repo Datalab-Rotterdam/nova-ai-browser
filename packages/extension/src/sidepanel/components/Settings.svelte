@@ -6,6 +6,8 @@
     import { Card, Input } from '$lib/client-lib/components';
     import Button from '$lib/client-lib/components/actions/Button.svelte';
     import ExternalAgents from './ExternalAgents.svelte';
+    import Icon from '$lib/client-lib/components/icons/Icon.svelte';
+    import { t } from '$lib/i18n/index.svelte';
 
     interface Props {
         settings: Settings;
@@ -38,11 +40,11 @@
     async function addRule() {
         const pattern = newPattern.trim();
         if (!parsePattern(pattern)) {
-            ruleError = 'Use a website like example.com, *.example.com or example.com/admin.';
+            ruleError = t.settings.rules.invalid;
             return;
         }
         if (settings.siteRules.some((rule) => rule.pattern.toLowerCase() === pattern.toLowerCase())) {
-            ruleError = 'There is already a rule for that website. Change it in the list.';
+            ruleError = t.settings.rules.duplicate;
             return;
         }
         ruleError = undefined;
@@ -57,15 +59,21 @@
 
     function label(model: ModelResponse): string {
         const caps = modelCapabilities(model);
-        const notes = [caps.imageInput ? 'can see pages' : '', caps.toolCalling ? '' : 'cannot use the browser'].filter(Boolean).join(', ');
+        const notes = [caps.imageInput ? t.settings.model.canSee : '', caps.toolCalling ? '' : t.settings.model.noBrowser].filter(Boolean).join(', ');
         return `${model.name ?? model.id}${notes ? ` (${notes})` : ''}`;
     }
 
-    const VISION_OPTIONS: Array<{ value: Settings['vision']; label: string; hint: string }> = [
-        { value: 'auto', label: 'Automatic', hint: 'Screenshots when the model can see images, otherwise text.' },
-        { value: 'on', label: 'Screenshots', hint: 'Nova looks at the page like you do.' },
-        { value: 'off', label: 'Text only', hint: 'Nova reads the page text. Faster, but misses images and layout.' }
-    ];
+    const VISION_OPTIONS = $derived<Array<{ value: Settings['vision']; label: string; hint: string }>>([
+        { value: 'auto', label: t.settings.vision.auto, hint: t.settings.vision.autoHint },
+        { value: 'on', label: t.settings.vision.on, hint: t.settings.vision.onHint },
+        { value: 'off', label: t.settings.vision.off, hint: t.settings.vision.offHint }
+    ]);
+    const LANGUAGE_OPTIONS = $derived<Array<{ value: Settings['language']; label: string }>>([
+        { value: 'system', label: t.settings.language.system },
+        { value: 'en', label: t.settings.language.en },
+        { value: 'nl', label: t.settings.language.nl }
+    ]);
+    const behaviors = $derived(SITE_RULE_BEHAVIORS.map((option) => ({ value: option.value, label: t.settings.rules.behaviors[option.value]?.label ?? option.label, hint: t.settings.rules.behaviors[option.value]?.hint ?? option.hint })));
 
     const modelOptions = $derived(models.map((model) => ({ value: model.id, label: label(model) })));
     const siteEntries = $derived(Object.entries(sites).sort(([a], [b]) => a.localeCompare(b)));
@@ -73,32 +81,39 @@
 
 <div class="settings">
     {#if page === 'general'}
-        <Card title="Model" description="The AI that runs Nova. You can also switch it under the message box.">
+        <Card title={t.settings.language.title} description={t.settings.language.description}>
+            <div class="body">
+                <Input type="select" name="language" label={t.settings.language.label} value={settings.language} options={LANGUAGE_OPTIONS}
+                       onchange={(e: Event) => saveSettings({ language: (e.currentTarget as HTMLSelectElement).value as Settings['language'] })} />
+            </div>
+        </Card>
+
+        <Card title={t.settings.model.title} description={t.settings.model.description}>
 <div class="body">
             <div class="row">
                 <div class="grow">
-                    <Input type="select" name="model" label="Model" value={settings.model} options={modelOptions} placeholder={models.length ? 'Pick a model' : 'No models loaded'}
+                    <Input type="select" name="model" label={t.settings.model.label} value={settings.model} options={modelOptions} placeholder={models.length ? t.settings.model.pick : t.settings.model.noneLoaded}
                            disabled={!models.length} onchange={(e: Event) => saveSettings({ model: (e.currentTarget as HTMLSelectElement).value })} />
                 </div>
-                <button class="nova-icon-button codicon codicon-refresh" onclick={onreloadmodels} title="Reload models" aria-label="Reload models"></button>
+                <button class="nova-icon-button" onclick={onreloadmodels} title={t.settings.model.reload} aria-label={t.settings.model.reload}><Icon icon="arrow-clockwise" /></button>
             </div>
             {#if modelsError}
-                <p class="error"><span class="codicon codicon-error" aria-hidden="true"></span>{modelsError}</p>
+                <p class="error"><Icon icon="exclamation-triangle" />{modelsError}</p>
             {/if}
         </div>
 </Card>
 
-        <Card title="Mode" description="Ask mode lets Nova read pages and answer questions, but never click, type or change anything.">
+        <Card title={t.settings.readOnly.title} description={t.settings.readOnly.description}>
             <div class="body">
-                <Input type="checkbox" name="read-only" label="Read-only (Ask) mode" value={settings.readOnly}
+                <Input type="checkbox" name="read-only" label={t.settings.readOnly.label} value={settings.readOnly}
                        onchange={(e: Event) => saveSettings({ readOnly: (e.currentTarget as HTMLInputElement).checked })} />
             </div>
         </Card>
 
-        <Card title="Reading pages" description="How Nova looks at a page.">
+        <Card title={t.settings.vision.title} description={t.settings.vision.description}>
 <div class="body">
             <fieldset class="choices">
-                <legend class="sr-only">How Nova looks at a page</legend>
+                <legend class="sr-only">{t.settings.vision.legend}</legend>
                 {#each VISION_OPTIONS as option (option.value)}
                     <label class="choice">
                         <input type="radio" name="vision" value={option.value} checked={settings.vision === option.value}
@@ -113,18 +128,18 @@
         </div>
 </Card>
     {:else if page === 'permissions'}
-        <Card title="Websites" description="Before Nova uses a website.">
+        <Card title={t.settings.websites.title} description={t.settings.websites.description}>
 <div class="body">
             <fieldset class="choices">
-                <legend class="sr-only">Before Nova uses a website</legend>
+                <legend class="sr-only">{t.settings.websites.description}</legend>
                 {#each PERMISSION_OPTIONS as option (option.mode)}
                     <label class="choice" class:warn={option.mode === 'autoAll'}>
                         <input type="radio" name="approval-mode" value={option.mode} checked={settings.approvalMode === option.mode}
                                onchange={() => saveSettings({ approvalMode: option.mode })} />
-                        <span class={`codicon codicon-${option.icon}`} aria-hidden="true"></span>
+                        <Icon icon={option.icon} />
                         <span class="text">
-                            <span class="name">{option.label}</span>
-                            <span class="hint">{option.description}</span>
+                            <span class="name">{t.panel.permissions[option.mode]}</span>
+                            <span class="hint">{option.mode === 'ask' ? t.panel.permissions.askHint : t.panel.permissions.autoAllHint}</span>
                         </span>
                     </label>
                 {/each}
@@ -132,55 +147,56 @@
         </div>
 </Card>
 
-        <Card title="Site rules" description="Stricter rules for specific websites. They apply on top of the setting above, even under Allow all.">
+        <Card title={t.settings.rules.title} description={t.settings.rules.description}>
             <div class="body">
                 {#if settings.siteRules.length === 0}
-                    <p class="empty">No rules yet. For example, make your bank read-only, or ask before every action on your work admin site.</p>
+                    <p class="empty">{t.settings.rules.empty}</p>
                 {:else}
                     <ul class="rules">
                         {#each settings.siteRules as rule (rule.id)}
                             <li>
                                 <span class="origin" title={rule.pattern}>{rule.pattern}</span>
-                                <select class="nova-input behavior" aria-label={`Rule for ${rule.pattern}`} value={rule.behavior}
+                                <select class="nova-input behavior" aria-label={t.settings.rules.ruleFor(rule.pattern)} value={rule.behavior}
                                         onchange={(e) => changeRule(rule, e.currentTarget.value as SiteRuleBehavior)}>
-                                    {#each SITE_RULE_BEHAVIORS as option (option.value)}
+                                    {#each behaviors as option (option.value)}
                                         <option value={option.value} title={option.hint}>{option.label}</option>
                                     {/each}
                                 </select>
-                                <button class="nova-icon-button codicon codicon-close" onclick={() => removeRule(rule)} title="Remove rule" aria-label={`Remove the rule for ${rule.pattern}`}></button>
+                                <button class="nova-icon-button" onclick={() => removeRule(rule)} title={t.settings.rules.remove} aria-label={t.settings.rules.removeFor(rule.pattern)}><Icon icon="x-lg" /></button>
                             </li>
                         {/each}
                     </ul>
                 {/if}
                 <div class="add-rule">
                     <div class="grow">
-                        <Input type="text" name="rule-pattern" label="Website" placeholder="example.com, *.example.com or example.com/admin" value={newPattern}
+                        <Input type="text" name="rule-pattern" label={t.settings.rules.website} placeholder={t.settings.rules.placeholder} value={newPattern}
                                oninput={(e: Event) => (newPattern = (e.currentTarget as HTMLInputElement).value)}
                                onkeydown={(e: KeyboardEvent) => { if (e.key === 'Enter') void addRule(); }} />
                     </div>
                     <div>
-                        <Input type="select" name="rule-behavior" label="Rule" value={newBehavior} options={SITE_RULE_BEHAVIORS.map((option) => ({ value: option.value, label: option.label }))}
+                        <Input type="select" name="rule-behavior" label={t.settings.rules.rule} value={newBehavior} options={behaviors.map((option) => ({ value: option.value, label: option.label }))}
                                onchange={(e: Event) => (newBehavior = (e.currentTarget as HTMLSelectElement).value as SiteRuleBehavior)} />
                     </div>
-                    <Button variant="primary" onclick={addRule}>Add rule</Button>
+                    <Button variant="primary" onclick={addRule}>{t.settings.rules.add}</Button>
                 </div>
-                {#if ruleError}<p class="error"><span class="codicon codicon-error" aria-hidden="true"></span>{ruleError}</p>{/if}
-                <p class="hint">{SITE_RULE_BEHAVIORS.find((option) => option.value === newBehavior)?.hint} Rules for <code>*.example.com</code> cover the domain and its subdomains; the most specific rule wins.</p>
+                {#if ruleError}<p class="error"><Icon icon="exclamation-triangle" />{ruleError}</p>{/if}
+                <p class="hint">{behaviors.find((option) => option.value === newBehavior)?.hint}
+                    {#each t.settings.rules.scope.split('{pattern}') as part, index (index)}{#if index}<code>*.example.com</code>{/if}{part}{/each}</p>
             </div>
         </Card>
 
-        <Card title="Remembered websites" description="Websites you allowed or blocked for Nova.">
+        <Card title={t.settings.remembered.title} description={t.settings.remembered.description}>
 <div class="body">
             {#if siteEntries.length === 0}
-                <p class="empty">None yet. Pick "Always allow" when Nova asks, and the website shows up here.</p>
+                <p class="empty">{t.settings.remembered.empty}</p>
             {:else}
                 <ul class="sites">
                     {#each siteEntries as [origin, decision] (origin)}
                         <li>
-                            <span class={`codicon codicon-${decision === 'always' ? 'pass' : 'circle-slash'}`} class:allowed={decision === 'always'} class:blocked={decision !== 'always'} aria-hidden="true"></span>
+                            <span class="mark" class:allowed={decision === 'always'} class:blocked={decision !== 'always'}><Icon icon={decision === 'always' ? 'check-circle' : 'slash-circle'} /></span>
                             <span class="origin" title={origin}>{origin}</span>
-                            <span class="badge">{decision === 'always' ? 'Allowed' : 'Blocked'}</span>
-                            <button class="nova-icon-button codicon codicon-close" onclick={() => removeSite(origin)} title="Forget: ask again next time" aria-label={`Forget ${origin}`}></button>
+                            <span class="badge">{decision === 'always' ? t.settings.remembered.allowed : t.settings.remembered.blocked}</span>
+                            <button class="nova-icon-button" onclick={() => removeSite(origin)} title={t.settings.remembered.forget} aria-label={t.settings.remembered.forgetLabel(origin)}><Icon icon="x-lg" /></button>
                         </li>
                     {/each}
                 </ul>
@@ -190,28 +206,28 @@
     {:else if page === 'agents'}
         <ExternalAgents {settings} />
     {:else}
-        <Card title="Advanced">
+        <Card title={t.settings.advanced.title}>
 <div class="body">
             {#if PAGE_SCRIPTS}
-                <Input type="checkbox" name="allow-javascript" label="Let Nova run scripts on pages" description="Lets Nova do things clicking and typing cannot. Only turn this on if you trust the websites Nova visits." value={settings.allowJavascript}
+                <Input type="checkbox" name="allow-javascript" label={t.settings.advanced.scripts} description={t.settings.advanced.scriptsHint} value={settings.allowJavascript}
                        onchange={(e: Event) => saveSettings({ allowJavascript: (e.currentTarget as HTMLInputElement).checked })} />
             {/if}
 
-            <Input type="checkbox" name="show-cursor" label="Show Nova's cursor in screenshots" value={settings.showCursorInScreenshots}
+            <Input type="checkbox" name="show-cursor" label={t.settings.advanced.cursor} value={settings.showCursorInScreenshots}
                    onchange={(e: Event) => saveSettings({ showCursorInScreenshots: (e.currentTarget as HTMLInputElement).checked })} />
 
-            <Input type="number" name="max-rounds" label="Steps per message" description="Nova pauses after this many actions. Say &quot;continue&quot; to let it go on." min="1" max="200" value={settings.maxRounds}
+            <Input type="number" name="max-rounds" label={t.settings.advanced.steps} description={t.settings.advanced.stepsHint} min="1" max="200" value={settings.maxRounds}
                    onchange={(e: Event) => saveSettings({ maxRounds: Math.max(1, Number((e.currentTarget as HTMLInputElement).value) || 40) })} />
 
-            <Input type="text" name="base-url" label="Server address" description="Only change this if your organization runs its own Nova server." value={settings.baseUrl}
+            <Input type="text" name="base-url" label={t.settings.advanced.server} description={t.settings.advanced.serverHint} value={settings.baseUrl}
                    onchange={(e: Event) => saveSettings({ baseUrl: (e.currentTarget as HTMLInputElement).value.trim() || DEFAULT_BASE_URL })} />
         </div>
 </Card>
 
         {#if DEV_TOOLS}
-            <Card title="Developer" description="For working on Nova itself. Not part of the Chrome Web Store version.">
+            <Card title={t.settings.advanced.developer} description={t.settings.advanced.developerHint}>
                 <div class="body">
-                    <Input type="checkbox" name="developer-tools" label="Show the tool tester in the side panel" description="Adds a button to the side panel for running browser tools by hand, without a model." value={settings.developerTools}
+                    <Input type="checkbox" name="developer-tools" label={t.settings.advanced.toolTester} description={t.settings.advanced.toolTesterHint} value={settings.developerTools}
                            onchange={(e: Event) => saveSettings({ developerTools: (e.currentTarget as HTMLInputElement).checked })} />
                 </div>
             </Card>
@@ -345,12 +361,12 @@
       accent-color: var(--nova-button-bg);
     }
 
-    .codicon {
+    > :global(.icon) {
       margin-top: 1px;
       color: var(--nova-muted);
     }
 
-    &.warn .codicon {
+    &.warn > :global(.icon) {
       color: var(--nova-warning);
     }
   }
@@ -404,7 +420,7 @@
     background: var(--nova-error-bg);
     overflow-wrap: anywhere;
 
-    .codicon {
+    :global(.icon) {
       color: var(--nova-error);
     }
   }
@@ -447,7 +463,7 @@
       background: var(--nova-hover);
     }
 
-    > .codicon {
+    > .mark {
       color: var(--nova-muted);
     }
   }

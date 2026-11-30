@@ -24,7 +24,7 @@ test('connects to a host installed while the browser is running', async () => {
         channel: process.env.NOVA_E2E_CHANNEL || 'chromium',
         headless: !process.env.NOVA_E2E_HEADED,
         env,
-        args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`]
+        args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`, '--lang=en-US']
     });
     try {
         const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');

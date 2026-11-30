@@ -31,11 +31,16 @@ import {
 } from '@datalabrotterdam/nova-ai-browser-protocol';
 import { PAGE_SCRIPTS } from '../../lib/build';
 import { answerText, ASK_USER, ASK_USER_TOOL, parseQuestion, type Question } from './ask';
-import { COMPACTION_PROMPT, systemPrompt } from './prompt';
+import { chatSystemPrompt, COMPACTION_PROMPT, systemPrompt } from './prompt';
+import { hasAttachments } from '../attachments';
 import { readOnlyRefusal } from './readonly';
+import { t } from '../../lib/i18n/core';
 import { parseTodos, TODO_WRITE, TODO_WRITE_TOOL, todosText, type TodoItem } from './todos';
+import { panelUploadTool, UPLOAD_FILE } from './upload';
 
 const KEPT_IMAGES = 2;
+/** Starts a user message that steered a running answer; such messages are not the user's own prompts. */
+export const STEERING_PREFIX = 'The user sent this while you were working (follow it, it may change the plan):\n';
 const IMAGE_PLACEHOLDER = '[older screenshot removed to save context]';
 /** Context window assumed for models that do not advertise one (nova-ai-vscode's default). */
 const DEFAULT_CONTEXT_WINDOW = 32_768;
@@ -74,6 +79,11 @@ export interface AgentOptions {
     /** True while read-only ("Ask") mode is on; checked on every call so the setting applies mid-chat. */
     readOnly?(): boolean;
     /**
+     * False in chat mode: requests then carry no tools and a plain chat prompt. Checked before
+     * every request, so switching the mode applies to a running chat. Defaults to true.
+     */
+    browser?(): boolean;
+    /**
      * Shows a question from the `ask_user` tool and resolves with the answer, or undefined when
      * the user skipped it. Without it the model does not get the tool.
      */
@@ -98,7 +108,7 @@ export class NovaBrowserAgent {
     private lastSignature = '';
     private repeats = 0;
     private contextWindow: number;
-    private readonly tools: readonly ToolDefinition[];
+    private readonly browserTools: readonly ToolDefinition[];
 
     public constructor(private readonly options: AgentOptions) {
         // Bind fetch: extension pages throw "Illegal invocation" for an unbound window.fetch.
@@ -106,14 +116,25 @@ export class NovaBrowserAgent {
         this.history = options.history ?? [];
         this.contextWindow = options.contextWindow ?? DEFAULT_CONTEXT_WINDOW;
         // Panel-only tools come with the panel's callbacks; external agents never see them.
-        this.tools = [
-            ...(PAGE_SCRIPTS ? TOOL_DEFINITIONS : TOOL_DEFINITIONS.filter((tool) => tool.name !== 'javascript_tool')),
+        this.browserTools = [
+            ...(PAGE_SCRIPTS ? TOOL_DEFINITIONS : TOOL_DEFINITIONS.filter((tool) => tool.name !== 'javascript_tool'))
+                .map((tool) => (tool.name === UPLOAD_FILE ? panelUploadTool(tool) : tool)),
             ...(options.ask ? [ASK_USER_TOOL] : []),
             ...(options.setTodos ? [TODO_WRITE_TOOL] : [])
         ];
     }
 
-    public async run(prompt: string, events: AgentEvents, signal: AbortSignal): Promise<void> {
+    /** The tools of the next request: none in chat mode. */
+    private get tools(): readonly ToolDefinition[] {
+        return this.browsing ? this.browserTools : [];
+    }
+
+    private get browsing(): boolean {
+        return this.options.browser?.() ?? true;
+    }
+
+    /** `prompt`: the user's words, or with attachments the parts of `promptContent`. */
+    public async run(prompt: string | readonly unknown[], events: AgentEvents, signal: AbortSignal): Promise<void> {
         // A restored chat may end in tool calls that never ran (the panel closed mid-step).
         this.answerOpenToolCalls();
         this.history.push({ role: 'user', content: prompt });
@@ -145,7 +166,7 @@ export class NovaBrowserAgent {
             signal.throwIfAborted();
             if (round > 0) {
                 for (const text of this.options.takeSteering?.() ?? []) {
-                    this.addUserText(`The user sent this while you were working (follow it, it may change the plan):\n${text}`);
+                    this.addUserText(`${STEERING_PREFIX}${text}`);
                 }
             }
             const response = await this.complete(events, signal);
@@ -193,7 +214,7 @@ export class NovaBrowserAgent {
             }
         }
 
-        events.notice(`Stopped after ${this.options.maxRounds} steps. Say "continue" to let Nova go on.`);
+        events.notice(t.panel.notices.stepLimit(this.options.maxRounds));
     }
 
     /** Answers `ask_user` and `todo_write` in the panel; every other tool goes to the browser. */
@@ -258,7 +279,7 @@ export class NovaBrowserAgent {
             if (!this.textTools && isToolCallingRejected(error)) {
                 // The model or server does not accept native tools: describe them in the prompt instead.
                 this.textTools = true;
-                events.notice('This model does not support native tool calls; using text tool calls.');
+                events.notice(t.panel.notices.textTools);
                 return this.stream(events, signal);
             }
             if (isContextOverflow(error)) {
@@ -285,11 +306,7 @@ export class NovaBrowserAgent {
             return;
         }
         this.history.splice(0, this.history.length, ...fitted.messages);
-        events.notice({
-            pruned: 'Shortened older tool results to stay within the model\'s context window.',
-            summarized: 'Summarized earlier messages to stay within the model\'s context window.',
-            trimmed: 'Removed the oldest messages to stay within the model\'s context window.'
-        }[fitted.stage]);
+        events.notice(t.panel.notices[fitted.stage]);
     }
 
     /** Asks the model for a summary of older turns, without tools. */
@@ -304,6 +321,7 @@ export class NovaBrowserAgent {
     }
 
     private systemPrompt(): string {
+        if (!this.browsing) return chatSystemPrompt(new Date());
         return systemPrompt({ vision: this.options.vision, textTools: this.textTools, tools: this.tools, now: new Date(), readOnly: this.options.readOnly?.() ?? false });
     }
 
@@ -379,7 +397,8 @@ function pruneImages(history: readonly ChatMessage[], kept: number): ChatMessage
     const result = [...history];
     for (let i = result.length - 1; i >= 0; i--) {
         const message = result[i];
-        if (!Array.isArray(message.content)) continue;
+        // Photos the user attached stay: only screenshots make way for newer ones.
+        if (!Array.isArray(message.content) || hasAttachments(message.content)) continue;
         const parts = (message.content as ContentPart[]).map((part) => {
             if (part.type !== 'image_url') return part;
             if (remaining > 0) {

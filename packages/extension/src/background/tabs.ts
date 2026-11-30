@@ -1,8 +1,8 @@
 /**
  * The agent works only in its own tab group, so the user can see (and keep apart) which tabs
- * Nova controls. The group starts with a new empty tab: the user's tabs join only when they hand
- * one over ("Use this tab"). When the chat ends, the tabs Nova opened are closed and the user's
- * are ungrouped. Group id and opened tabs are kept in session storage to survive service worker
+ * Nova controls. The tab the user looks at joins the group when they send a message from the
+ * side panel, unless they keep it private there. Nova opens tabs of its own only when a task needs
+ * another site (tabs_create), never an empty one up front. When the chat ends, the tabs Nova opened are closed and the user's are ungrouped. Group id and opened tabs are kept in session storage to survive service worker
  * restarts.
  */
 
@@ -45,16 +45,6 @@ async function rememberOpened(tabId: number): Promise<void> {
     await chrome.storage.session.set({ [OPENED_KEY]: [...await openedTabs(), tabId] });
 }
 
-/** Returns the Nova group, creating it around a new empty tab when missing. */
-export async function ensureGroup(): Promise<number> {
-    const existing = await storedGroupId();
-    if (existing !== undefined) return existing;
-
-    const [current] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    const tab = await chrome.tabs.create({ url: 'about:blank', active: true, windowId: current?.windowId });
-    await rememberOpened(tab.id!);
-    return createGroup([tab.id!], tab.windowId);
-}
 
 /** Ends the group: closes the tabs Nova opened and gives the user's tabs back ungrouped. */
 export async function releaseGroup(): Promise<void> {
@@ -68,7 +58,7 @@ export async function releaseGroup(): Promise<void> {
     await chrome.tabs.remove(tabIds.filter((id) => opened.has(id)));
 }
 
-/** Adds a tab the user picked (e.g. the side panel's "Use this tab") to the group. */
+/** Adds a tab the user shares from the side panel (their current tab) to the group. */
 export async function addTabToGroup(tabId: number): Promise<number> {
     const existing = await storedGroupId();
     if (existing === undefined) {
@@ -113,12 +103,19 @@ export async function requireGroupTab(tabId: unknown): Promise<chrome.tabs.Tab> 
     return tab;
 }
 
+/**
+ * Opens a tab for Nova, at `url` straight away (no empty tab first). Without a group yet the tab
+ * starts one, in the window the user is in; otherwise it joins the group's window.
+ */
 export async function createTab(url?: string): Promise<chrome.tabs.Tab> {
-    const groupId = await ensureGroup();
-    const [first] = await chrome.tabs.query({ groupId });
-    const tab = await chrome.tabs.create({ url: url ?? 'about:blank', active: true, windowId: first?.windowId });
+    const groupId = await storedGroupId();
+    const [anchor] = groupId !== undefined
+        ? await chrome.tabs.query({ groupId })
+        : await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    const tab = await chrome.tabs.create({ url: url ?? 'about:blank', active: true, windowId: anchor?.windowId });
     await rememberOpened(tab.id!);
-    await chrome.tabs.group({ groupId, tabIds: [tab.id!] });
+    if (groupId === undefined) await createGroup([tab.id!], tab.windowId);
+    else await chrome.tabs.group({ groupId, tabIds: [tab.id!] });
     return tab;
 }
 

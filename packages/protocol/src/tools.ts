@@ -39,13 +39,13 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
     {
         name: 'tabs_context',
         readOnly: true,
-        description: 'List the tabs in the Nova tab group (id, url, title, active). Call this first: when the group does not exist yet it is created with a new empty tab. Only tabs in this group can be controlled; the user\'s own tabs join only when they hand one over in the side panel ("Use this tab").',
+        description: 'List the tabs in the Nova tab group (id, url, title, active). Call this first. Only tabs in this group can be controlled; it usually holds the tab the user is looking at, which joins when they send a message in the side panel (unless they keep it private). The list can be empty: open a tab with tabs_create (with a url) only when the task needs a site that no listed tab has.',
         inputSchema: { type: 'object', properties: {} }
     },
     {
         name: 'tabs_create',
         readOnly: false,
-        description: 'Open a new tab in the Nova tab group and return its id.',
+        description: 'Open a new tab in the Nova tab group, at `url` when given, and return its id. Only when no listed tab fits: to show another site, prefer navigate in a tab Nova opened.',
         inputSchema: {
             type: 'object',
             properties: { url: { type: 'string', description: 'URL to open. Defaults to a blank tab.' } }

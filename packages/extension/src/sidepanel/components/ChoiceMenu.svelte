@@ -1,18 +1,43 @@
-<script lang="ts">
-    // Ported from the permissions dropdown in nova-ai-vscode webview/src/chat/ModeMenu.svelte; keep the two in sync.
-    import { PERMISSION_OPTIONS, permissionOption, type ApprovalMode } from '../../lib/settings';
+<script lang="ts" generics="T extends string">
+    /**
+     * A small menu under the message box that picks one of a few options, each with an icon and a
+     * line about it: what Nova may use (access) and the permissions. Ported from nova-ai-vscode's ModeMenu.
+     */
+    import Icon, { type Icons } from '$lib/client-lib/components/icons/Icon.svelte';
+    import Tip from './Tip.svelte';
 
-    interface Props {
-        mode: ApprovalMode;
-        onmode: (mode: ApprovalMode) => void;
+    interface Option {
+        value: T;
+        label: string;
+        description: string;
+        icon: Icons;
+        /** Shown in the warning colour, such as "Allow all". */
+        danger?: boolean;
+        /** The icon in the success colour, such as a tab Nova may use. */
+        ok?: boolean;
+        /** The full name, for the tooltip, when the chip shows a short one. */
+        long?: string;
     }
 
-    let { mode, onmode }: Props = $props();
+    interface Props {
+        /** What the menu chooses, for screen readers: "Mode", "Permissions". */
+        name: string;
+        /** Tooltip of the chip. */
+        title: string;
+        options: readonly Option[];
+        value: T;
+        onchange: (value: T) => void;
+        /** Shows the current option without a menu, such as a page Nova cannot use. */
+        disabled?: boolean;
+    }
+
+    let { name, title, options, value, onchange, disabled = false }: Props = $props();
 
     let open = $state(false);
     let wrap: HTMLElement | undefined = $state();
+    let chip: HTMLButtonElement | undefined = $state();
 
-    const current = $derived(permissionOption(mode));
+    const current = $derived(options.find((option) => option.value === value) ?? options[0]);
 
     /** Keep the menu inside the panel: up to 320px wide, shifted left when it would pass the right edge. */
     function fit(node: HTMLElement) {
@@ -28,8 +53,8 @@
         node.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
     }
 
-    function pick(next: ApprovalMode) {
-        onmode(next);
+    function pick(next: T) {
+        onchange(next);
         open = false;
     }
 
@@ -62,39 +87,43 @@
 
 <div class="drop" bind:this={wrap}>
     <button
+            bind:this={chip}
             class="chip"
-            class:warn={mode === 'autoAll'}
+            class:warn={current.danger}
+            class:ok={current.ok}
             type="button"
-            aria-haspopup="menu"
-            aria-expanded={open}
-            aria-label={`Permissions: ${current.label}`}
-            title="When Nova asks before using a site"
-            onclick={() => (open = !open)}
+            aria-haspopup={disabled ? undefined : 'menu'}
+            aria-expanded={disabled ? undefined : open}
+            aria-label={`${name}: ${current.label}`}
+            aria-disabled={disabled || undefined}
+            class:static={disabled}
+            onclick={() => { if (!disabled) open = !open; }}
     >
-        <span class={`codicon codicon-${current.icon}`} aria-hidden="true"></span>
-        <span class="label">{current.label}</span>
-        <span class="codicon codicon-chevron-up caret" aria-hidden="true"></span>
+        <Icon icon={current.icon} />
+        <span class="label choice-label">{current.label}</span>
+        {#if !disabled}<Icon class="caret choice-caret" icon="chevron-expand" />{/if}
     </button>
+    {#if chip}<Tip target={chip} hidden={open} label={current.long ?? `${name}: ${current.label}`} detail={current.description || title} />{/if}
     {#if open}
         <!-- svelte-ignore a11y_interactive_supports_focus -->
-        <div class="pop" role="menu" aria-label="Permissions" onkeydown={onKey} use:fit use:focusCurrent>
-            {#each PERMISSION_OPTIONS as option (option.mode)}
+        <div class="pop" role="menu" aria-label={name} onkeydown={onKey} use:fit use:focusCurrent>
+            {#each options as option (option.value)}
                 <button
                         class="row"
-                        class:current={option.mode === mode}
-                        class:danger={option.mode === 'autoAll'}
+                        class:current={option.value === value}
+                        class:danger={option.danger}
                         type="button"
                         role="menuitemradio"
-                        aria-checked={option.mode === mode}
+                        aria-checked={option.value === value}
                         data-menu-item
-                        onclick={() => pick(option.mode)}
+                        onclick={() => pick(option.value)}
                 >
-                    <span class={`codicon codicon-${option.icon} lead`} aria-hidden="true"></span>
+                    <Icon class="lead" icon={option.icon} />
                     <span class="text">
                         <span class="name">{option.label}</span>
                         <span class="desc">{option.description}</span>
                     </span>
-                    {#if option.mode === mode}<span class="codicon codicon-check tick" aria-hidden="true"></span>{/if}
+                    {#if option.value === value}<Icon class="tick" icon="check-lg" />{/if}
                 </button>
             {/each}
         </div>
@@ -110,20 +139,17 @@
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 0.35rem;
     max-width: 100%;
-    padding: 2px 6px;
+    height: 1.75rem;
+    padding: 0 0.5rem;
     border: 0;
-    border-radius: var(--nova-radius);
+    border-radius: 0.5rem;
     background: transparent;
-    color: var(--nova-muted);
+    color: var(--color-text-secondary);
     font: inherit;
-    font-size: 0.9em;
+    font-size: 0.78rem;
     cursor: pointer;
-
-    .codicon {
-      font-size: 14px;
-    }
 
     &:hover,
     &[aria-expanded="true"] {
@@ -134,6 +160,10 @@
     &.warn {
       color: var(--nova-warning);
     }
+
+    &.ok > :global(.icon:first-child) {
+      color: var(--color-success);
+    }
   }
 
   .label {
@@ -142,12 +172,18 @@
     white-space: nowrap;
   }
 
-  .caret {
-    opacity: 0.7;
+  .chip.static {
+    cursor: default;
 
-    .chip & {
-      font-size: 0.8em;
+    &:hover {
+      background: transparent;
+      color: var(--color-text-muted);
     }
+  }
+
+  .chip :global(.caret) {
+    font-size: 0.65rem;
+    opacity: 0.6;
   }
 
   .pop {
@@ -155,11 +191,11 @@
     bottom: calc(100% + 4px);
     left: 0;
     z-index: 40;
-    padding: 6px;
-    border: 1px solid var(--nova-border);
-    border-radius: var(--nova-radius-large, 8px);
-    background: var(--nova-surface, var(--nova-bg));
-    box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+    padding: 0.3rem;
+    border: 1px solid var(--color-border-primary);
+    border-radius: 1rem;
+    background: var(--color-background-secondary);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
   }
 
   .row {
@@ -167,29 +203,30 @@
     align-items: flex-start;
     gap: 10px;
     width: 100%;
-    padding: 6px 8px;
+    padding: 0.45rem 0.65rem;
     border: 0;
-    border-radius: var(--nova-radius);
+    border-radius: 0.7rem;
     background: transparent;
     color: var(--nova-fg);
     font: inherit;
+    font-size: 0.85rem;
     text-align: left;
     cursor: pointer;
 
     &:hover,
     &:focus-visible,
     &.current {
-      background: var(--nova-hover);
+      background: var(--color-background-tertiary);
       outline: none;
     }
 
-    &.danger .lead {
+    &.danger :global(.lead) {
       color: var(--nova-warning);
     }
   }
 
-  .lead {
-    margin-top: 2px;
+  .row :global(.lead) {
+    margin-top: 0.15rem;
     color: var(--nova-muted);
   }
 
@@ -201,7 +238,7 @@
   }
 
   .name {
-    font-weight: 600;
+    font-weight: 500;
   }
 
   .desc {
@@ -210,8 +247,8 @@
     overflow-wrap: anywhere;
   }
 
-  .tick {
-    margin-top: 2px;
+  .row :global(.tick) {
+    margin-top: 0.15rem;
     color: var(--nova-focus);
   }
 

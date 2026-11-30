@@ -47,10 +47,11 @@ the Nova AI extension (and, if it keeps failing, to run
 ## Workflow
 
 1. **`tabs_context` first.** It returns the tabs in the purple "Nova" tab group; only those can be
-   controlled. When there is no group yet, Nova creates it with a new empty tab: open sites in it
-   with `navigate`, and more tabs with `tabs_create` (with a `url`). The user's own tabs join only
-   when they hand one over ("Use this tab" in the side panel); if the task is about a page the user
-   has open, ask them to do that, or open its URL yourself.
+   controlled. The list may be empty: Nova no longer opens an empty tab up front. Open a site with
+   `tabs_create` (with a `url`) only when no listed tab fits, and use `navigate` in a tab Nova opened
+   to go elsewhere. The user's own tab joins when they send a message from the side panel (unless
+   they keep it private); if the task is about a page the user has open in another tab, ask them to
+   share it from the side panel, or open its URL yourself.
 2. **Look before acting.** `read_page` lists interactive elements with refs
    (`button "Sign in" [ref_12]`); `find` searches for one element (`query="search box"`);
    `get_page_text` reads articles and results. Take a `computer action=screenshot` when layout or

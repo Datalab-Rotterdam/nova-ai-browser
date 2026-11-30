@@ -2,6 +2,7 @@ import type { PermissionDecision } from '@datalabrotterdam/nova-ai-browser-proto
 import '../lib/theme.scss';
 import markUrl from '../assets/nova-mark.svg?url';
 import './permission.scss';
+import { resolveLocale, systemLanguage, t, useLocale } from '../lib/i18n/core';
 
 const params = new URLSearchParams(location.search);
 const id = params.get('id') ?? '';
@@ -9,39 +10,57 @@ const kind = params.get('kind') === 'agent' ? 'agent' : params.get('kind') === '
 const agent = params.get('agent') || '';
 const origin = params.get('origin') ?? '';
 
+// Same language as the rest of the extension (its pages share localStorage).
+let preference: string | null = null;
+try {
+    preference = localStorage.getItem('nova-language');
+} catch {
+    /* No storage: follow the browser. */
+}
+const locale = resolveLocale(preference, systemLanguage());
+useLocale(locale);
+document.documentElement.lang = locale;
+const words = t.background.permission;
+
 const title = document.getElementById('title')!;
 const strong = document.createElement('strong');
+const set = (elementId: string, text: string) => (document.getElementById(elementId)!.textContent = text);
 if (kind === 'agent') {
-    strong.textContent = agent || 'An agent';
-    title.append(strong, ' wants to use your browser');
-    document.getElementById('explain')!.textContent = 'It can then open tabs in the Nova group and read and use pages there. Each new site still needs your OK, and Stop on the page always works.';
-    document.getElementById('summary')!.textContent = `First request: ${params.get('summary') ?? ''}`;
-    document.getElementById('duration')!.textContent = '"Allow" lasts until the browser closes.';
-    document.title = `${agent || 'An agent'} wants to use your browser`;
+    const name = agent || words.someAgent;
+    strong.textContent = name;
+    title.append(strong, ` ${t.panel.permission.agentTitle}`);
+    set('explain', words.agentExplain);
+    set('summary', words.firstRequest(params.get('summary') ?? ''));
+    set('duration', words.agentDuration);
+    document.title = words.agentTitle(name);
 } else if (kind === 'upload') {
     const files = (params.get('files') ?? '').split('\n').filter(Boolean);
     strong.textContent = origin;
-    title.append(agent ? `${agent}: upload ` : 'Upload ', files.length === 1 ? 'this file' : `${files.length} files`, ' to ', strong, '?');
-    document.getElementById('explain')!.textContent = 'The site gets a copy. Only allow files you meant to send.';
-    document.getElementById('summary')!.textContent = files.join('\n');
-    document.getElementById('duration')!.textContent = 'Nova asks again for every upload.';
+    title.append(words.upload(agent, files.length), strong, '?');
+    set('explain', words.uploadExplain);
+    set('summary', files.join('\n'));
+    set('duration', words.uploadDuration);
     document.querySelector<HTMLElement>('button[data-decision="always"]')?.remove();
-    document.title = `Upload to ${origin}?`;
+    document.title = words.uploadTitle(origin);
 } else if (kind === 'action') {
     strong.textContent = origin;
-    title.append(agent ? `${agent}: allow this on ` : 'Allow this on ', strong, '?');
-    document.getElementById('explain')!.textContent = 'This may not be possible to undo, such as paying, sending or deleting.';
-    document.getElementById('summary')!.textContent = params.get('element') ?? '';
-    document.getElementById('duration')!.textContent = 'Nova asks again every time.';
+    title.append(words.action(agent), strong, '?');
+    set('explain', words.actionExplain);
+    set('summary', params.get('element') ?? '');
+    set('duration', words.actionDuration);
     document.querySelector<HTMLElement>('button[data-decision="always"]')?.remove();
-    document.title = `Confirm action on ${origin}`;
+    document.title = words.actionTitle(origin);
 } else {
     strong.textContent = origin;
-    title.append(agent ? `${agent}: let Nova use ` : 'Let Nova use ', strong, '?');
-    document.getElementById('explain')!.textContent = agent ? `${agent} wants Nova to:` : 'Nova wants to:';
-    document.getElementById('summary')!.textContent = params.get('summary') ?? '';
-    document.getElementById('duration')!.textContent = '"Allow" lasts until the agent is done.';
-    document.title = `Allow Nova on ${origin}?`;
+    title.append(words.site(agent), strong, '?');
+    set('explain', words.siteExplain(agent));
+    set('summary', params.get('summary') ?? '');
+    set('duration', words.siteDuration);
+    document.title = words.siteTitle(origin);
+}
+const labels = { once: t.common.allow, always: t.common.alwaysAllow, deny: t.common.deny } as Record<string, string>;
+for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-decision]'))) {
+    button.textContent = labels[button.dataset.decision ?? ''] ?? button.textContent;
 }
 document.querySelector<HTMLElement>('.mark')!.style.setProperty('--mark-url', `url("${markUrl}")`);
 

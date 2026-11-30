@@ -1,6 +1,11 @@
 <script lang="ts">
-    // Same look as nova-ai-vscode's webview/src/chat/ToolCard.svelte.
+    /**
+     * A tool call as one line: status, what it did and its main argument, as Nova AI Desktop's
+     * ToolStep. Screenshots show as thumbnails under it; expanded, it shows the input and output.
+     */
     import { resultText, type ToolResult } from '@datalabrotterdam/nova-ai-browser-protocol';
+    import Icon from '$lib/client-lib/components/icons/Icon.svelte';
+    import { t } from '$lib/i18n/index.svelte';
     import { openImage } from '../viewer.svelte';
     import { toolDetail, toolIcon, toolTitle } from './toolLabels';
 
@@ -16,57 +21,51 @@
     const title = $derived(toolTitle(name, args));
     const detail = $derived(toolDetail(name, args));
     const status = $derived(!result ? 'running' : result.isError ? 'error' : 'done');
-    const icon = $derived(status === 'running' ? 'loading codicon-modifier-spin' : status === 'error' ? 'error' : 'check');
-    const kindIcon = $derived(toolIcon(name, args));
     // A full-resolution userImage (e.g. a full-page screenshot) replaces the model's scaled copy.
     const image = $derived(result?.userImage?.type === 'image' ? result.userImage : result?.content.find((block) => block.type === 'image'));
     const userImage = $derived(result?.userImage?.type === 'image' ? result.userImage : undefined);
     const output = $derived(result ? resultText(result).replace(/\[image [^\]]+\]/g, '').trim() : '');
     const imageSrc = $derived(image?.type === 'image' ? `data:${image.mimeType};base64,${image.data}` : '');
-    const imageName = $derived(userImage ? 'Full-page screenshot' : 'Screenshot');
+    const imageName = $derived(userImage ? t.steps.fullPageScreenshot : t.steps.screenshot);
     const input = $derived(JSON.stringify(Object.fromEntries(Object.entries(args).filter(([key]) => key !== 'tabId')), null, 2));
 </script>
 
-<div class={`tool ${status}`}>
+<div class={`step ${status}`}>
     <button class="summary" onclick={() => (expanded = !expanded)} aria-expanded={expanded}>
-        <span class={`codicon codicon-${icon} status-icon`} aria-hidden="true"></span>
-        <span class={`codicon codicon-${kindIcon} kind-icon`} aria-hidden="true"></span>
-        <span class="title">{title}</span>
+        <span class="status" aria-hidden="true">
+            {#if status === 'running'}<span class="nova-spinner"></span>
+            {:else}<Icon icon={status === 'done' ? 'check2' : 'x-lg'} />{/if}
+        </span>
+        <Icon icon={toolIcon(name, args)} />
+        <span class="title" class:nova-working={status === 'running'}>{title}</span>
         {#if detail}<span class="detail">{detail}</span>{/if}
-        <span class={`codicon codicon-chevron-${expanded ? 'up' : 'down'} chevron`} aria-hidden="true"></span>
+        <span class="chevron"><Icon icon={expanded ? 'chevron-up' : 'chevron-down'} /></span>
     </button>
 
-    {#if image && image.type === 'image'}
-        {#if userImage}
-            <!-- A long page would make the card very tall: it scrolls in its own box, reachable by keyboard. -->
-            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-            <div class="shot-scroll" tabindex="0" role="region" aria-label="Full-page screenshot, scrollable">
-                <button class="shot-button" type="button" title="Open to zoom in" onclick={() => openImage(imageSrc, imageName)}>
-                    <img class="shot" src={imageSrc} alt="Full-page screenshot Nova took of the page" />
-                </button>
-            </div>
-            <p class="image-note">
-                <span class="codicon codicon-info" aria-hidden="true"></span>
-                <span>{userImage.note}</span>
-                <a href={imageSrc} download="nova-full-page.jpg">Save</a>
-            </p>
-        {:else}
-            <button class="shot-button" type="button" title="Open to zoom in" onclick={() => openImage(imageSrc, imageName)}>
-                <img class="shot" src={imageSrc} alt="Screenshot Nova took of the page" />
+    {#if imageSrc}
+        <div class="images">
+            <button class="shot-button" type="button" aria-label={t.steps.open(imageName)} title={t.steps.zoomHint} onclick={() => openImage(imageSrc, imageName)}>
+                <img src={imageSrc} alt={userImage ? t.steps.fullShotAlt : t.steps.shotAlt} />
             </button>
+        </div>
+        {#if userImage}
+            <p class="note">
+                <span>{userImage.note}</span>
+                <a href={imageSrc} download="nova-full-page.jpg">{t.steps.save}</a>
+            </p>
         {/if}
     {/if}
 
-    {#if status === 'error' && !expanded}
+    {#if status === 'error' && !expanded && output}
         <p class="error-text">{output.slice(0, 300)}</p>
     {/if}
 
     {#if expanded}
         <div class="body">
-            <div class="label">Input</div>
+            <div class="label">{t.steps.input}</div>
             <pre>{input}</pre>
             {#if output}
-                <div class="label">Output</div>
+                <div class="label">{t.steps.output}</div>
                 <pre>{output.length > 8000 ? `${output.slice(0, 8000)}\n…` : output}</pre>
             {/if}
         </div>
@@ -74,159 +73,147 @@
 </div>
 
 <style lang="scss">
-  .tool {
-    border: 1px solid var(--nova-subtle-border);
-    border-radius: var(--nova-radius-large);
-    background: var(--nova-surface);
+  .step {
+    min-width: 0;
   }
 
   .summary {
-    width: 100%;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 8px;
+    gap: 0.45rem;
+    width: 100%;
+    min-width: 0;
+    padding: 0.15rem 0;
     border: 0;
     background: none;
-    color: var(--nova-fg);
+    color: var(--color-text-muted);
     font: inherit;
+    font-size: 0.82rem;
     text-align: left;
     cursor: pointer;
 
-    &:hover .chevron,
-    &:focus-visible .chevron {
-      visibility: visible;
+    &:hover,
+    &:focus-visible {
+      color: var(--color-text-primary);
     }
   }
 
-  .status-icon,
-  .kind-icon,
-  .chevron {
+  .status {
+    display: grid;
+    place-items: center;
+    width: 0.9rem;
     flex: none;
   }
 
-  .title,
+  .done .status {
+    color: var(--color-success);
+  }
+
+  .error .status {
+    color: var(--color-danger);
+  }
+
+  .title {
+    flex: none;
+  }
+
   .detail {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .title {
-    flex: 0 1 auto;
-  }
-
-  .detail {
-    flex: 0 1000 auto;
-    color: var(--nova-muted);
-    font-family: var(--nova-mono);
-    font-size: 0.9em;
+    color: var(--color-text-secondary);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
   }
 
   .chevron {
+    display: grid;
+    flex: none;
     margin-left: auto;
-    visibility: hidden;
-    color: var(--nova-muted);
+    font-size: 0.7rem;
+    opacity: 0;
   }
 
-  .status-icon,
-  .kind-icon {
-    color: var(--nova-muted);
+  .summary:hover .chevron,
+  .summary:focus-visible .chevron,
+  .summary[aria-expanded='true'] .chevron {
+    opacity: 1;
   }
 
-  .done .status-icon {
-    color: var(--nova-success);
-  }
-
-  .error .status-icon {
-    color: var(--nova-error);
-  }
-
-  .shot {
-    display: block;
-    width: calc(100% - 16px);
-    margin: 0 8px 8px;
-    border: 1px solid var(--nova-subtle-border);
-    border-radius: var(--nova-radius);
-  }
-
-  .shot-button {
-    display: block;
-    width: 100%;
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: zoom-in;
-
-    &:focus-visible {
-      outline: 1px solid var(--nova-focus);
-      outline-offset: -1px;
-    }
-  }
-
-  .shot-scroll {
-    max-height: 420px;
-    margin: 0 8px 8px;
-    overflow-y: auto;
-    border: 1px solid var(--nova-subtle-border);
-    border-radius: var(--nova-radius);
-
-    .shot {
-      width: 100%;
-      margin: 0;
-      border: 0;
-      border-radius: 0;
-    }
-  }
-
-  .image-note {
+  .images {
     display: flex;
-    gap: 6px;
-    align-items: baseline;
-    margin: -4px 8px 8px;
-    color: var(--nova-muted);
-    font-size: 0.85em;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.25rem 0 0.4rem 1.35rem;
 
-    .codicon {
-      flex: none;
-      font-size: 1em;
+    button {
+      padding: 0;
+      border: 1px solid var(--color-border-primary);
+      border-radius: 0.45rem;
+      background: none;
+      overflow: hidden;
+      cursor: zoom-in;
     }
+
+    img {
+      display: block;
+      width: auto;
+      height: 6rem;
+      max-width: 12rem;
+      object-fit: cover;
+      object-position: top left;
+    }
+  }
+
+  .note {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+    margin: 0 0 0.4rem 1.35rem;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
 
     a {
+      flex: none;
       margin-left: auto;
-      color: var(--nova-link);
+      color: var(--color-primary);
     }
   }
 
   .error-text {
-    padding: 0 8px 6px 28px;
-    color: var(--nova-error);
-    font-size: 0.92em;
+    margin: 0 0 0.25rem 1.35rem;
+    color: var(--color-danger);
+    font-size: 0.78rem;
     overflow-wrap: anywhere;
   }
 
   .body {
     display: grid;
-    gap: 4px;
-    padding: 0 8px 8px;
+    gap: 0.25rem;
+    margin: 0.2rem 0 0.5rem 0.4rem;
+    padding: 0.1rem 0 0.1rem 0.85rem;
+    border-left: 2px solid var(--color-border-primary);
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
   }
 
   .label {
-    color: var(--nova-muted);
-    font-size: 0.85em;
+    font-size: 0.7rem;
     text-transform: uppercase;
+    letter-spacing: 0.03em;
   }
 
   pre {
-    max-height: 240px;
+    max-height: 20rem;
     margin: 0;
+    padding: 0.4rem 0.55rem;
     overflow: auto;
-    padding: 6px;
-    border-radius: var(--nova-radius);
-    background: var(--nova-input-bg);
-    font-family: var(--nova-mono);
-    font-size: 0.9em;
+    border-radius: 0.4rem;
+    background: var(--color-background-tertiary);
+    color: var(--color-text-secondary);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.75rem;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }

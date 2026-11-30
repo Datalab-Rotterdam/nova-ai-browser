@@ -1,6 +1,8 @@
 <script lang="ts">
     // A question Nova asked with ask_user. Same card as nova-ai-vscode's webview/src/chat/QuestionCard.svelte.
     import { untrack } from 'svelte';
+    import Icon from '$lib/client-lib/components/icons/Icon.svelte';
+    import { t } from '$lib/i18n/index.svelte';
     import type { ChatItem } from '../chat.svelte';
 
     interface Props {
@@ -32,14 +34,14 @@
     }
 </script>
 
-<form class={`question ${item.status}`} onsubmit={submit} aria-label="Question from Nova">
+<form class={`question ${item.status}`} onsubmit={submit} aria-label={t.panel.question.label}>
     <p class="prompt">
-        <span class="codicon codicon-question" aria-hidden="true"></span>{item.question}
+        <Icon icon="question-circle" />{item.question}
     </p>
 
     {#if item.status === 'pending'}
         {#if item.options.length}
-            <div class="options" role={item.multiSelect ? 'group' : 'radiogroup'} aria-label="Options">
+            <div class="options" role={item.multiSelect ? 'group' : 'radiogroup'} aria-label={t.panel.question.options}>
                 {#each item.options as option (option.label)}
                     <button
                             type="button"
@@ -49,13 +51,13 @@
                             aria-checked={selected.includes(option.label)}
                             onclick={() => toggle(option.label)}
                     >
-                        <span class={`codicon codicon-${item.multiSelect
-                            ? (selected.includes(option.label) ? 'pass-filled' : 'circle-large-outline')
-                            : (selected.includes(option.label) ? 'circle-large-filled' : 'circle-large-outline')}`} aria-hidden="true"></span>
+                        <Icon class="mark" icon={item.multiSelect
+                            ? (selected.includes(option.label) ? 'check-square-fill' : 'square')
+                            : (selected.includes(option.label) ? 'record-circle' : 'circle')} />
                         <span class="option-copy">
                             <span class="label">
                                 {option.label}
-                                {#if option.recommended}<span class="badge">Recommended</span>{/if}
+                                {#if option.recommended}<span class="badge">{t.panel.question.recommended}</span>{/if}
                             </span>
                             {#if option.description}<span class="description">{option.description}</span>{/if}
                         </span>
@@ -69,35 +71,37 @@
                     class="nova-input"
                     bind:value={other}
                     oninput={() => { if (!item.multiSelect && other.trim()) selected = []; }}
-                    placeholder={item.options.length ? 'Or type your own answer…' : 'Type your answer…'}
-                    aria-label="Your own answer"
+                    placeholder={item.options.length ? t.panel.question.other : t.panel.question.own}
+                    aria-label={t.panel.question.ownLabel}
             />
         {/if}
 
         <div class="actions">
-            <button class="nova-button" type="submit" disabled={!answer}>Answer</button>
-            <button class="nova-button secondary" type="button" onclick={() => onanswer(undefined)} title="Let Nova decide">Skip</button>
+            <button class="nova-button" type="submit" disabled={!answer}>{t.panel.question.answer}</button>
+            <button class="nova-button secondary" type="button" onclick={() => onanswer(undefined)} title={t.panel.question.skipHint}>{t.panel.question.skip}</button>
         </div>
     {:else if item.status === 'answered'}
-        <p class="result"><span class="codicon codicon-check" aria-hidden="true"></span>{item.answer}</p>
+        <p class="result"><Icon icon="check2" />{item.answer}</p>
     {:else if item.status === 'skipped'}
-        <p class="result muted">Skipped — Nova decides.</p>
+        <p class="result muted">{t.panel.question.skipped}</p>
     {:else}
-        <p class="result muted">Not answered — Nova stopped.</p>
+        <p class="result muted">{t.panel.question.closed}</p>
     {/if}
 </form>
 
 <style lang="scss">
+  /* As Nova AI Desktop's QuestionCard: a card on the raised surface, in the brand colour while open. */
   .question {
     display: grid;
-    gap: 8px;
-    padding: 8px 10px;
-    border: 1px solid var(--nova-focus);
-    border-radius: var(--nova-radius-large);
-    background: var(--nova-surface);
+    gap: 0.6rem;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 55%, var(--color-border-primary));
+    border-radius: 0.9rem;
+    background: var(--color-background-secondary);
+    font-size: 0.88rem;
 
     &:not(.pending) {
-      border-color: var(--nova-subtle-border);
+      border-color: var(--color-border-primary);
     }
   }
 
@@ -111,10 +115,10 @@
     font-weight: 600;
     overflow-wrap: anywhere;
 
-    .codicon {
+    :global(.icon) {
       flex: none;
-      margin-top: 2px;
-      color: var(--nova-brand-primary);
+      margin-top: 0.15rem;
+      color: var(--color-primary);
     }
   }
 
@@ -127,18 +131,18 @@
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    padding: 6px 8px;
-    border: 1px solid var(--nova-subtle-border);
-    border-radius: var(--nova-radius);
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--color-border-primary);
+    border-radius: 0.6rem;
     background: none;
     color: var(--nova-fg);
     font: inherit;
     text-align: left;
     cursor: pointer;
 
-    > .codicon {
+    > :global(.mark) {
       flex: none;
-      margin-top: 2px;
+      margin-top: 0.15rem;
       color: var(--nova-muted);
     }
 
@@ -156,7 +160,7 @@
       border-color: var(--nova-focus);
       background: color-mix(in srgb, var(--nova-focus) 10%, transparent);
 
-      > .codicon {
+      > :global(.mark) {
         color: var(--nova-focus);
       }
     }
@@ -196,7 +200,8 @@
 
     .nova-button {
       width: auto;
-      padding: 2px 12px;
+      padding: 0.25rem 0.9rem;
+      border-radius: 0.5rem;
     }
   }
 
@@ -206,7 +211,7 @@
     color: var(--nova-fg);
     overflow-wrap: anywhere;
 
-    .codicon {
+    :global(.icon) {
       flex: none;
       color: var(--nova-success);
     }

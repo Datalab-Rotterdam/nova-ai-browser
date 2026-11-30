@@ -26,8 +26,9 @@ export async function answerPermission(id: string, decision: PermissionDecision)
     await chrome.runtime.sendMessage({ type: 'permission/answer', id, decision });
 }
 
-export async function addCurrentTab(): Promise<void> {
-    const response = await chrome.runtime.sendMessage({ type: 'tabs/add-current' }) as { ok: boolean; error?: string };
+/** Adds a tab to the Nova group: `tabId`, or the active tab of the last focused window. */
+export async function addCurrentTab(tabId?: number): Promise<void> {
+    const response = await chrome.runtime.sendMessage({ type: 'tabs/add-current', tabId }) as { ok: boolean; error?: string };
     if (!response?.ok) throw new Error(response?.error ?? 'Could not add the tab.');
 }
 

@@ -1,0 +1,14 @@
+{
+    "name": {
+        "message": "Nova AI"
+    },
+    "description": {
+        "message": "Laat Nova AI je browser gebruiken: het klikt, typt en leest pagina’s terwijl jij de cursor volgt."
+    },
+    "actionTitle": {
+        "message": "Nova AI openen"
+    },
+    "togglePanel": {
+        "message": "Het zijpaneel van Nova AI openen of sluiten"
+    }
+}

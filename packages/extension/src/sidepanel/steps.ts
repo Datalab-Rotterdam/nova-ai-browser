@@ -4,6 +4,7 @@
  * into one line that expands; the line says what Nova is doing now, or what it did.
  */
 import type { ChatItem } from './chat.svelte';
+import { t } from '../lib/i18n/core';
 import { toolDetail, toolTitle } from './components/toolLabels';
 
 /** A step of an answer that is not text: the model's thinking or a tool it called. */
@@ -63,11 +64,11 @@ export const isStepActive = (step: StepItem): boolean =>
 
 /** "Thought for 8 seconds" and the like, for thinking that took `durationMs`. */
 export function thoughtFor(durationMs: number | null): string {
-    if (durationMs === null) return 'Thought';
+    if (durationMs === null) return t.steps.thought;
     const seconds = durationMs / 1000;
-    if (seconds < 1) return 'Thought for less than a second';
+    if (seconds < 1) return t.steps.thoughtUnderSecond;
     const rounded = seconds < 10 ? seconds.toFixed(1) : String(Math.round(seconds));
-    return `Thought for ${rounded} ${rounded === '1.0' ? 'second' : 'seconds'}`;
+    return t.steps.thoughtFor(rounded);
 }
 
 /** The last line of some thinking, as plain text, for a one-line glimpse of it. */
@@ -89,7 +90,7 @@ export function stepsLine(steps: readonly StepItem[], running: boolean): string 
     if (running && current) {
         if (current.kind === 'thinking') {
             const glimpse = lastLine(current.text);
-            return glimpse ? `Thinking: ${glimpse}` : 'Thinking';
+            return glimpse ? t.steps.thinkingGlimpse(glimpse) : t.steps.thinking;
         }
         const title = toolTitle(current.call.name, current.call.args);
         const detail = toolDetail(current.call.name, current.call.args);
@@ -102,7 +103,7 @@ export function stepsLine(steps: readonly StepItem[], running: boolean): string 
     const titles = [...new Set(steps.flatMap((step) => (step.kind === 'tool' ? [toolTitle(step.call.name, step.call.args)] : [])))];
     const shown = [...(thought ? [thought] : []), ...titles].slice(0, 3);
     const more = (thought ? 1 : 0) + titles.length - shown.length;
-    const line = more > 0 ? `${shown.join(', ')} and ${more} more` : shown.join(', ');
+    const line = more > 0 ? t.steps.andMore(shown.join(', '), more) : shown.join(', ');
     const failed = steps.filter(isFailed).length;
-    return failed ? `${line} · ${failed} failed` : line;
+    return failed ? t.steps.failed(line, failed) : line;
 }

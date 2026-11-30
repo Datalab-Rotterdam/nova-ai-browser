@@ -1,5 +1,12 @@
 import { loadWatches, watchKey, type PageWatch, type WatchRequest, type WatchResponse } from '../lib/watches';
 import { loadSettings } from '../lib/settings';
+import { syncLocale, t } from '../lib/i18n/service';
+
+/** A message from inspecting a page (a code, see watchPage.ts) in the user's language. */
+function watchError(code: string): string {
+    const text = (t.background.watch as Record<string, unknown>)[code];
+    return typeof text === 'string' ? text : code;
+}
 import { comparePageContent } from '../lib/watchDiff';
 import { originOf, siteRuleFor, storedDecisions } from './permissions';
 import { inspectWatchPage, type WatchSnapshot } from './watchPage';
@@ -13,7 +20,7 @@ const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 async function ensureWatchAllowed(url: string): Promise<void> {
     const origin = originOf(url);
     if (!origin || (await siteRuleFor(url))?.behavior === 'block' || (await storedDecisions())[origin] === 'deny') {
-        throw new Error('This website is blocked in Nova’s Permissions settings.');
+        throw new Error(t.background.watch.blocked);
     }
 }
 
@@ -23,7 +30,7 @@ async function inspect(tabId: number, url: string, request: Parameters<typeof in
         func: inspectWatchPage,
         args: [url, request]
     });
-    if (!frame?.result) throw new Error('Nova could not read the page.');
+    if (!frame?.result) throw new Error(t.background.watch.unreadable);
     return frame.result;
 }
 
@@ -34,20 +41,21 @@ function openWatchlist(error?: string): Promise<chrome.tabs.Tab> {
 }
 
 export async function createWatch(mode: 'page' | 'selection', info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab): Promise<void> {
+    await syncLocale();
     const { pageUrl, selectionText, frameId, editable } = info;
     let problem: string | undefined;
     try {
         if (tab?.id === undefined || !pageUrl || !/^https?:\/\//.test(pageUrl) || (frameId !== undefined && frameId !== 0)) {
-            problem = 'Use the right-click menu in the main web page to start a watch.';
+            problem = t.background.watch.menuOnly;
         } else if (tab.incognito) {
-            problem = 'Open the page in a regular browser window to start a watch.';
+            problem = t.background.watch.incognito;
         } else if (mode === 'selection' && (!selectionText || editable)) {
-            problem = 'Select visible text in the main page to start a text watch.';
+            problem = t.background.watch.selectVisible;
         } else {
             await ensureWatchAllowed(pageUrl);
             const result = await inspect(tab.id, pageUrl, mode === 'page' ? { page: true } : { selection: selectionText ?? '' });
             if ('error' in result) {
-                problem = result.error;
+                problem = watchError(result.error);
             } else {
                 // Keep text watch IDs compatible with watches already saved before page watching.
                 const identity = JSON.stringify([pageUrl, 'target' in result ? result.target : 'page']);
@@ -62,7 +70,7 @@ export async function createWatch(mode: 'page' | 'selection', info: chrome.conte
             }
         }
     } catch (error) {
-        problem = error instanceof Error ? error.message : 'Nova could not save this watch. Try again.';
+        problem = error instanceof Error ? error.message : t.background.watch.saveFailed;
     }
     await openWatchlist(problem);
 }
@@ -71,10 +79,10 @@ async function readWatch(watch: PageWatch, signal: AbortSignal): Promise<WatchSn
     await ensureWatchAllowed(watch.url);
     const windows = await chrome.windows.getAll({ windowTypes: ['normal'] });
     const window = windows.find((candidate) => !candidate.incognito);
-    if (window?.id === undefined) throw new Error('Open a regular browser window to check this watch.');
+    if (window?.id === undefined) throw new Error(t.background.watch.noWindow);
     signal.throwIfAborted();
     const tab = await chrome.tabs.create({ windowId: window.id, url: watch.url, active: false });
-    if (tab.id === undefined) throw new Error('Nova could not open the source page.');
+    if (tab.id === undefined) throw new Error(t.background.watch.openFailed);
 
     try {
         const deadline = Date.now() + 15_000;
@@ -82,7 +90,7 @@ async function readWatch(watch: PageWatch, signal: AbortSignal): Promise<WatchSn
             signal.throwIfAborted();
             const current = await chrome.tabs.get(tab.id);
             if (current.status === 'complete' && current.url && current.url !== 'about:blank' && !current.pendingUrl) break;
-            if (Date.now() >= deadline) throw new Error('The source page took too long to load.');
+            if (Date.now() >= deadline) throw new Error(t.background.watch.slow);
             await delay(250);
         }
 
@@ -92,10 +100,10 @@ async function readWatch(watch: PageWatch, signal: AbortSignal): Promise<WatchSn
         for (;;) {
             signal.throwIfAborted();
             const current = await chrome.tabs.get(tab.id);
-            if (current.url !== watch.url) throw new Error('The page redirected. Open the source page to check whether you need to sign in.');
+            if (current.url !== watch.url) throw new Error(t.background.watch.redirected);
             const result = await inspect(tab.id, watch.url, watch.kind === 'page' ? { page: true } : { target: watch.target });
             if (!('error' in result)) return result;
-            if (Date.now() >= renderDeadline) throw new Error(result.error);
+            if (Date.now() >= renderDeadline) throw new Error(watchError(result.error));
             await delay(400);
         }
     } finally {
@@ -110,8 +118,8 @@ function recordCheck(watch: PageWatch, snapshot: WatchSnapshot, checkedAt: numbe
         const changes = change ? [change, ...watch.changes].slice(0, MAX_HISTORY) : watch.changes;
         const next = { ...watch, ...status, lines: snapshot.lines, changes };
         if (!change) return { next };
-        const added = change.added[0] ? `Added ${change.added[0].slice(0, 70)}` : '';
-        const removed = change.removed[0] ? `Removed ${change.removed[0].slice(0, 70)}` : '';
+        const added = change.added[0] ? t.background.watch.added(change.added[0].slice(0, 70)) : '';
+        const removed = change.removed[0] ? t.background.watch.removed(change.removed[0].slice(0, 70)) : '';
         return { next, notification: [added, removed].filter(Boolean).join(' · ') };
     }
     if (watch.kind !== 'page' && 'value' in snapshot) {
@@ -121,10 +129,11 @@ function recordCheck(watch: PageWatch, snapshot: WatchSnapshot, checkedAt: numbe
         const notification = change ? `${change.previous.slice(0, 80)} → ${change.current.slice(0, 80)}` : undefined;
         return { next: { ...watch, ...status, value, changes }, notification };
     }
-    throw new Error('Nova could not read the watched content.');
+    throw new Error(t.background.watch.contentUnreadable);
 }
 
 async function runCheck(id: string, signal: AbortSignal): Promise<void> {
+    await syncLocale();
     const key = watchKey(id);
     const watch = (await chrome.storage.local.get(key))[key] as PageWatch | undefined;
     if (!watch || signal.aborted) return;
@@ -134,7 +143,7 @@ async function runCheck(id: string, signal: AbortSignal): Promise<void> {
         checked = recordCheck(watch, snapshot, Date.now());
     } catch (error) {
         if (signal.aborted) return;
-        const message = error instanceof Error ? error.message : 'Nova could not check the source page.';
+        const message = error instanceof Error ? error.message : t.background.watch.checkFailed;
         await chrome.storage.local.set({ [key]: { ...watch, checkedAt: Date.now(), error: message } });
         return;
     }
@@ -167,6 +176,7 @@ export async function checkWatches(): Promise<void> {
 }
 
 export async function handleWatchRequest({ type, id }: WatchRequest): Promise<WatchResponse> {
+    await syncLocale();
     try {
         if (type === 'watch/check') {
             await checkWatch(id);
@@ -182,7 +192,7 @@ export async function handleWatchRequest({ type, id }: WatchRequest): Promise<Wa
         }
         return { ok: true };
     } catch {
-        return { ok: false, error: 'Nova could not update this watch. Try again.' };
+        return { ok: false, error: t.background.watch.updateFailed };
     }
 }
 
