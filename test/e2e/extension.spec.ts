@@ -304,7 +304,8 @@ test('the model menu sets the reasoning effort sent to Nova', async () => {
     await panel.reload();
 
     const chip = panel.getByRole('button', { name: 'Model' });
-    await expect(chip).toHaveText(/Thinker \(Medium\)/);
+    // In the browser Nova advises a low level: many small steps, each its own request.
+    await expect(chip).toHaveText(/Thinker \(Low\)/);
     await chip.click();
     await panel.getByRole('radio', { name: 'High' }).click();
     await panel.keyboard.press('Escape');
@@ -535,8 +536,8 @@ test('the panel shows tokens and cost of a chat', async () => {
     await panel.getByRole('textbox', { name: 'Message Nova' }).fill('Hi');
     await panel.getByRole('button', { name: 'Send' }).click();
     await expect(panel.getByText('Counted.')).toBeVisible();
-    // What the chat used sits in the message box's options menu.
-    await panel.getByRole('button', { name: 'Options' }).click();
+    // What the chat used sits in the message box's + menu.
+    await panel.getByRole('button', { name: 'Add to message' }).click();
     await expect(panel.locator('.usage')).toHaveText('This chat: 12.4k in · 1.2k out · €0.02');
     await panel.keyboard.press('Escape');
     expect(requests[0]).toMatchObject({ stream_options: { include_usage: true } });
