@@ -1,3 +1,10 @@
+## [1.8.1](https://github.com/Datalab-Rotterdam/nova-ai-browser/compare/v1.8.0...v1.8.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **host:** hide the console window of reg and node on Windows ([b394fcb](https://github.com/Datalab-Rotterdam/nova-ai-browser/commit/b394fcb69ee760dcb3d33923dda06fec5d685920))
+
 # [1.8.0](https://github.com/Datalab-Rotterdam/nova-ai-browser/compare/v1.7.2...v1.8.0) (2026-11-30)
 
 
