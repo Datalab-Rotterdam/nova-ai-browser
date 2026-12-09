@@ -196,7 +196,7 @@ function pruneRuntimes(keep: string): void {
 
 function nodeVersion(binary: string, env?: NodeJS.ProcessEnv): number | undefined {
     try {
-        const output = execFileSync(binary, ['-p', 'process.versions.node'], { encoding: 'utf8', env, timeout: 5_000 }).trim();
+        const output = execFileSync(binary, ['-p', 'process.versions.node'], { encoding: 'utf8', env, timeout: 5_000, windowsHide: true }).trim();
         return Number.parseInt(output, 10);
     } catch {
         return undefined;
@@ -378,18 +378,20 @@ export function install(options: InstallOptions): InstallResult {
     const newBrowsers: string[] = [];
 
     if (process.platform === 'win32') {
+        // Every child here needs windowsHide: apps start the installer detached (no console), and
+        // then each console program, such as reg.exe, would flash its own window on screen.
         const manifestPath = join(home, `${HOST_NAME}.json`);
         changed = writeIfChanged(manifestPath, body) || changed;
         for (const target of browserTargets()) {
             const key = `HKCU\\${target.registry}\\NativeMessagingHosts\\${HOST_NAME}`;
             let existing = '';
             try {
-                existing = execFileSync('reg', ['query', key, '/ve'], { encoding: 'utf8' });
+                existing = execFileSync('reg', ['query', key, '/ve'], { encoding: 'utf8', windowsHide: true });
             } catch {
                 // Not registered yet.
             }
             if (!existing.includes(manifestPath)) {
-                execFileSync('reg', ['add', key, '/ve', '/t', 'REG_SZ', '/d', manifestPath, '/f'], { stdio: 'ignore' });
+                execFileSync('reg', ['add', key, '/ve', '/t', 'REG_SZ', '/d', manifestPath, '/f'], { stdio: 'ignore', windowsHide: true });
                 newBrowsers.push(target.name);
                 changed = true;
             }
@@ -424,7 +426,7 @@ export function uninstall(options: Pick<InstallOptions, 'userDataDirs' | 'carrie
     if (process.platform === 'win32') {
         for (const target of browserTargets()) {
             try {
-                execFileSync('reg', ['delete', `HKCU\\${target.registry}\\NativeMessagingHosts\\${HOST_NAME}`, '/f'], { stdio: 'ignore' });
+                execFileSync('reg', ['delete', `HKCU\\${target.registry}\\NativeMessagingHosts\\${HOST_NAME}`, '/f'], { stdio: 'ignore', windowsHide: true });
                 removed.push(target.name);
             } catch {
                 // Not registered for this browser.

@@ -166,3 +166,13 @@ describe('stableNodePath', () => {
         expect(stableNodePath('/nonexistent/Cellar/node@24/24.21.0/bin/node')).toBe('/nonexistent/Cellar/node@24/24.21.0/bin/node');
     });
 });
+
+// Apps start the installer detached on Windows, so a console child without windowsHide flashes a window.
+describe('Windows child processes', () => {
+    it('hide their console window', () => {
+        const source = readFileSync(new URL('../src/install.ts', import.meta.url), 'utf8');
+        const calls = source.match(/execFileSync\((?!'ps')[^;]*/g) ?? [];
+        expect(calls.length).toBeGreaterThan(0);
+        for (const call of calls) expect(call).toContain('windowsHide: true');
+    });
+});
