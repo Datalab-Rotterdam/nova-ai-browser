@@ -13,8 +13,12 @@ export const en = {
         docs: 'Read the documentation'
     },
     connect: {
-        title: 'Connect your API key',
-        lead: 'Nova needs a key with the {read} and {call} scopes.',
+        title: 'Connect Nova AI',
+        lead: 'Sign in with your Nova account, or use an API key with the {read} and {call} scopes.',
+        signIn: 'Sign in with Nova',
+        signingIn: 'Signing in…',
+        signInText: 'Sign in on Nova’s page; your organization decides which models you can use.',
+        orKey: 'Or use an API key',
         createTitle: 'Create a key',
         createText: 'Make one on the Nova platform; the scopes are filled in for you.',
         create: 'Create API key',
@@ -34,7 +38,7 @@ export const en = {
             `Press ${shortcut ? `<kbd>${shortcut}</kbd>` : 'the toolbar icon'} or use the button. Press it again to close.`,
         openHere: 'Open Nova here',
         signInTitle: 'Sign in',
-        signInText: 'Enter your Nova API key in the side panel.',
+        signInText: 'Sign in with your Nova account in the side panel.',
         tabTitle: 'Pick a page to work on',
         tabText: 'Nova works on the tab you are looking at, in its own “Nova” tab group. To keep a tab private, choose “No tab” under Access, behind the + in the message box; “No browser” is just chatting.',
         done: ' (done)',
@@ -44,7 +48,7 @@ export const en = {
     },
     signIn: {
         title: 'Sign in to Nova',
-        lead: 'Open the Nova side panel and enter your API key. Your settings show up here afterwards.',
+        lead: 'Open the Nova side panel and sign in. Your settings show up here afterwards.',
         watchlist: 'Open watchlist',
         open: 'Open Nova'
     }
@@ -64,8 +68,12 @@ export const nl: typeof en = {
         docs: 'Documentatie lezen'
     },
     connect: {
-        title: 'Verbind je API-sleutel',
-        lead: 'Nova heeft een sleutel nodig met de scopes {read} en {call}.',
+        title: 'Nova AI verbinden',
+        lead: 'Log in met je Nova-account, of gebruik een API-sleutel met de scopes {read} en {call}.',
+        signIn: 'Inloggen met Nova',
+        signingIn: 'Inloggen…',
+        signInText: 'Log in op de pagina van Nova; je organisatie bepaalt welke modellen je kunt gebruiken.',
+        orKey: 'Of gebruik een API-sleutel',
         createTitle: 'Maak een sleutel',
         createText: 'Maak er een op het Nova-platform; de scopes staan al voor je ingevuld.',
         create: 'API-sleutel maken',
@@ -85,7 +93,7 @@ export const nl: typeof en = {
             `Druk op ${shortcut ? `<kbd>${shortcut}</kbd>` : 'het icoon in de werkbalk'} of gebruik de knop. Druk nog een keer om te sluiten.`,
         openHere: 'Nova hier openen',
         signInTitle: 'Inloggen',
-        signInText: 'Vul je Nova API-sleutel in het zijpaneel in.',
+        signInText: 'Log in met je Nova-account in het zijpaneel.',
         tabTitle: 'Kies een pagina om aan te werken',
         tabText: 'Nova werkt op de tab die je bekijkt, in een eigen tabgroep “Nova”. Wil je een tab privé houden, kies dan “Geen tab” bij Toegang, achter de + in het berichtvak; “Geen browser” is gewoon chatten.',
         done: ' (klaar)',
@@ -95,7 +103,7 @@ export const nl: typeof en = {
     },
     signIn: {
         title: 'Log in bij Nova',
-        lead: 'Open het zijpaneel van Nova en vul je API-sleutel in. Daarna verschijnen je instellingen hier.',
+        lead: 'Open het zijpaneel van Nova en log in. Daarna verschijnen je instellingen hier.',
         watchlist: 'Volglijst openen',
         open: 'Nova openen'
     }
