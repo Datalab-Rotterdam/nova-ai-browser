@@ -1,3 +1,10 @@
+# [1.9.0](https://github.com/Datalab-Rotterdam/nova-ai-browser/compare/v1.8.1...v1.9.0) (2026-12-12)
+
+
+### Features
+
+* **auth:** sign in with Nova, no API key needed ([fdcba46](https://github.com/Datalab-Rotterdam/nova-ai-browser/commit/fdcba46e3f8c8e4a5166a1f823a5580ac4e5fb97))
+
 ## [1.8.1](https://github.com/Datalab-Rotterdam/nova-ai-browser/compare/v1.8.0...v1.8.1) (2026-12-09)
 
 
