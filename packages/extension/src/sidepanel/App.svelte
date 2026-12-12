@@ -293,7 +293,19 @@
         }
     }
 
+    let signInError = $state<string | undefined>();
+
+    async function signInWithNova() {
+        connecting = true;
+        connectError = undefined;
+        const result = await chat.signInWithNova(settings);
+        connecting = false;
+        signInError = result ?? undefined;
+        if (result === undefined) goConnect(false);
+    }
+
     async function connect(apiKey: string) {
+        signInError = undefined;
         connecting = true;
         connectError = await chat.connect(apiKey, settings);
         connecting = false;
@@ -380,7 +392,7 @@
     <div class="stage">
         {#if showConnect}
             <div class="scene" in:slide={{ incoming: true }} out:slide={{ incoming: false }}>
-                <ConnectView busy={connecting} error={connectError} onConnect={connect} onBack={() => goConnect(false)} />
+                <ConnectView busy={connecting} error={connectError} {signInError} onConnect={connect} onSignIn={signInWithNova} onBack={() => goConnect(false)} />
             </div>
         {:else}
             <div class="scene" in:slide={{ incoming: true }} out:slide={{ incoming: false }}>
