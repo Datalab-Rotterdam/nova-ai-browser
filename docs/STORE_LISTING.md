@@ -23,7 +23,7 @@ gather information from several pages, and watch it do it with a visible cursor.
 - Optional: let Nova AI for VS Code, nova-ai-cli, Claude Code and other agents use the same browser
   through a small local helper.
 
-AI tasks require a Nova AI account (or an API key). The Watchlist runs locally and is available without signing in.
+AI tasks require a Nova AI account and API key. The Watchlist runs locally and is available without signing in.
 
 ## Single purpose
 
@@ -34,8 +34,7 @@ Let an AI model, chosen and authorised by the user, operate the user's browser o
 | Permission | Why |
 |---|---|
 | `sidePanel` | The chat lives in Chrome's side panel. |
-| `storage` | Saves the Nova sign-in or API key, settings, saved chats and allowed websites. |
-| `identity` | Opens Nova's sign-in page (`chrome.identity.launchWebAuthFlow`) so the user signs in with their Nova account instead of pasting an API key. |
+| `storage` | Saves the API key, settings, saved chats and allowed websites. |
 | `unlimitedStorage` | Saved chats can outgrow the 10 MB default. |
 | `scripting` | Runs the page-reading script (accessibility tree, find, form fill) in the tabs Nova uses. |
 | `debugger` | Sends real clicks, keystrokes and screenshots through the Chrome DevTools Protocol so pages cannot tell them from the user's; also full-page screenshots and file uploads. Attached only to tabs Nova uses, and only during a task. |
@@ -56,7 +55,7 @@ which would run model-supplied JavaScript in a page; only unpacked developer bui
 
 ## Data usage disclosures (dashboard form)
 
-- Collected: web history and website content (pages the user lets Nova read), authentication information (Nova sign-in tokens or API key, stored locally).
+- Collected: web history and website content (pages the user lets Nova read), authentication information (API key, stored locally).
 - Used only to provide the single purpose; not sold; not used for unrelated purposes or creditworthiness.
 - Sent only to the Nova AI API the user configured.
 - Privacy policy URL: https://github.com/Datalab-Rotterdam/nova-ai-browser/blob/main/docs/PRIVACY.md

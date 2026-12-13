@@ -40,9 +40,7 @@ export default defineManifest(({ mode }) => ({
         'contextMenus',
         'alarms',
         'notifications',
-        'nativeMessaging',
-        // Signing in with a Nova account (chrome.identity.launchWebAuthFlow).
-        'identity'
+        'nativeMessaging'
     ],
     host_permissions: ['<all_urls>'],
     content_scripts: [

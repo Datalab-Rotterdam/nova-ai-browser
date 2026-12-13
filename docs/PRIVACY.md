@@ -14,7 +14,7 @@ private (“No tab” under Access in the message box). With “No browser” No
 ## What data leaves your browser
 
 When you send a message, the extension sends this to the **Nova AI API** at the address in Settings
-(default `https://api.nova.datalabrotterdam.nl/v1`), with your Nova sign-in or your API key:
+(default `https://api.nova.datalabrotterdam.nl/v1`), using your API key:
 
 - your messages and the conversation so far, with the photos you add to them and the text of the
   documents you add (the extension reads documents on your device and sends only their text);
@@ -39,13 +39,12 @@ processes data on its servers is covered by the platform's own privacy policy.
 
 In the browser's local extension storage, never synced to other devices:
 
-- your Nova sign-in (a refresh token and a short-lived access token) or API key, and your settings;
+- your Nova API key and settings;
 - your saved chats (the last 50, without screenshots);
 - the URLs and latest snapshots of the pages or text you watch, the last check status, and up to ten changes per watch;
 - the websites you chose to always allow or block.
 
-"Sign out" ends the Nova sign-in at Nova (signing in goes through Nova's own page at
-`auth.nova.datalabrotterdam.nl`) or removes the API key. Deleting a chat removes it. Removing the extension removes all of it.
+"Sign out" removes the API key. Deleting a chat removes it. Removing the extension removes all of it.
 Removing a watch in Settings → Watchlist deletes its local history and stops future checks.
 
 ## The optional helper program
