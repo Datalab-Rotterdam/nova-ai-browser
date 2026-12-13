@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { NOVA_ACCOUNT_KEY, novaAccount } from '../lib/novaAccount';
     import { onDestroy } from 'svelte';
     import markUrl from '../assets/nova-mark.svg?url';
     import { Brand, Card, Main, Navbar, Page, Sidebar, SidebarGroup, SidebarItem, ThemeToggler } from '$lib/client-lib/components';
@@ -116,12 +117,20 @@
     }
 
     async function signOut() {
+        await novaAccount.signOut();
         await saveSettings({ apiKey: '' });
     }
 
     const currentId = $derived((PAGES.find((entry) => entry.id === page) ?? PAGES[0]).id);
     const current = $derived({ label: t.settings.pages[currentId].label, title: t.settings.pages[currentId].label, description: t.settings.pages[currentId].description });
-    const keyPreview = $derived(settings.apiKey ? `${settings.apiKey.slice(0, 7)}…${settings.apiKey.slice(-4)}` : '');
+    // Signed in with a Nova account: who; with a key: a glimpse of it.
+    let accountName = $state('');
+    $effect(() => {
+        if (settings.apiKey === NOVA_ACCOUNT_KEY) void novaAccount.read().then((account) => (accountName = account?.email ?? account?.name ?? ''));
+    });
+    const keyPreview = $derived(
+        settings.apiKey === NOVA_ACCOUNT_KEY ? accountName : settings.apiKey ? `${settings.apiKey.slice(0, 7)}…${settings.apiKey.slice(-4)}` : ''
+    );
 </script>
 
 {#snippet brand()}
