@@ -11,7 +11,6 @@
  *   compacted harder and the request retried once.
  */
 import { collectChatText, NovaAI, type ChatMessage } from '@datalabrotterdam/nova-sdk';
-import { novaFetch } from '../../lib/novaAccount';
 import {
     ChatStreamParser,
     createToolPayload,
@@ -113,8 +112,7 @@ export class NovaBrowserAgent {
 
     public constructor(private readonly options: AgentOptions) {
         // Bind fetch: extension pages throw "Illegal invocation" for an unbound window.fetch.
-        // A Nova account sign-in brings its own fetch, with a current token on every request.
-        this.client = new NovaAI({ apiKey: options.apiKey, baseUrl: options.baseUrl, fetch: novaFetch(options.apiKey, options.baseUrl) });
+        this.client = new NovaAI({ apiKey: options.apiKey, baseUrl: options.baseUrl, fetch: (input, init) => fetch(input, init) });
         this.history = options.history ?? [];
         this.contextWindow = options.contextWindow ?? DEFAULT_CONTEXT_WINDOW;
         // Panel-only tools come with the panel's callbacks; external agents never see them.

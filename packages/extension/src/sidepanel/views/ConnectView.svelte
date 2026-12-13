@@ -1,20 +1,14 @@
 <script lang="ts">
-    /**
-     * Connecting Nova, as Nova AI Desktop's connect screen: sign in with the Nova account, or
-     * create an API key and paste it.
-     */
+    /** Signing in with an API key, as Nova AI Desktop's connect screen: create a key, then paste it. */
     import Button from '$lib/client-lib/components/actions/Button.svelte';
     import Icon from '$lib/client-lib/components/icons/Icon.svelte';
     import { t } from '$lib/i18n/index.svelte';
     import markUrl from '../../assets/nova-mark.svg?url';
 
-    let { busy, error, signInError, onConnect, onSignIn, onBack }: {
+    let { busy, error, onConnect, onBack }: {
         busy: boolean;
         error?: string;
-        /** Why signing in with Nova did not work. */
-        signInError?: string;
         onConnect: (apiKey: string) => void;
-        onSignIn: () => void;
         onBack: () => void;
     } = $props();
 
@@ -49,18 +43,6 @@
                 {#if part === '{read}'}<code>models:read</code>{:else if part === '{call}'}<code>llm:call</code>{:else}{part}{/if}
             {/each}
         </p>
-
-        <div class="nova-sign-in">
-            <Button variant="primary" block loading={busy} disabled={busy} onclick={onSignIn}>
-                {busy ? t.onboarding.connect.signingIn : t.onboarding.connect.signIn}
-            </Button>
-            <p>{t.onboarding.connect.signInText}</p>
-            {#if signInError}
-                <p class="error" role="alert"><Icon icon="x-circle" />{signInError}</p>
-            {/if}
-        </div>
-
-        <h2 class="or-key">{t.onboarding.connect.orKey}</h2>
 
         <ol class="connect-steps">
             <li class="step">
@@ -109,25 +91,6 @@
 </main>
 
 <style lang="scss">
-  .nova-sign-in {
-    display: grid;
-    gap: 0.5rem;
-    margin-bottom: 1.25rem;
-
-    p {
-      margin: 0;
-      color: var(--color-text-muted);
-      font-size: 0.85rem;
-    }
-  }
-
-  .or-key {
-    margin: 0 0 0.75rem;
-    color: var(--color-text-muted);
-    font-size: 0.85rem;
-    font-weight: 600;
-  }
-
   /* The brand, card and docs link sit in the middle of the panel; Back stays in its corner. */
   .connect-screen {
     position: relative;
