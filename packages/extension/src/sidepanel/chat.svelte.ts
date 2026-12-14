@@ -3,6 +3,7 @@ import { NovaAI, NovaAIError, type ChatMessage, type ModelResponse } from '@data
 import { answerPermission, callTool, releaseTabs, setAgentRunning } from '../lib/bridge';
 import { latestSession, loadSession, saveSession, type StoredSession } from '../lib/sessions';
 import { saveSettings, type Settings } from '../lib/settings';
+import { NOVA_ACCOUNT_KEY, novaAccount, novaFetch, SignInEndedError, useGateway } from '../lib/novaAccount';
 import { locale, t } from '../lib/i18n/core';
 import { ASK_USER, type Question } from './agent/ask';
 import { TODO_WRITE, type TodoItem } from './agent/todos';
@@ -176,7 +177,7 @@ export class ChatSession {
             return;
         }
         try {
-            const client = new NovaAI({ apiKey: settings.apiKey, baseUrl: settings.baseUrl, fetch: (input, init) => fetch(input, init) });
+            const client = new NovaAI({ apiKey: settings.apiKey, baseUrl: settings.baseUrl, fetch: novaFetch(settings.apiKey, settings.baseUrl) });
             const list = await client.models.list();
             this.models = list.data.filter((model) => model.enabled !== false);
         } catch (error) {
@@ -200,7 +201,7 @@ export class ChatSession {
     async transcribe(audio: Blob, settings: Settings): Promise<string> {
         const model = this.transcriptionModel;
         if (!model) throw new Error(t.panel.dictation.noModel);
-        const client = new NovaAI({ apiKey: settings.apiKey, baseUrl: settings.baseUrl, fetch: (input, init) => fetch(input, init) });
+        const client = new NovaAI({ apiKey: settings.apiKey, baseUrl: settings.baseUrl, fetch: novaFetch(settings.apiKey, settings.baseUrl) });
         // A hint, not a forced language: speech in another language still comes through.
         const prompt = DICTATION_CONTEXT[locale()];
         const create = (withPrompt: boolean) => client.audio.transcriptions.create({
@@ -219,13 +220,27 @@ export class ChatSession {
         }
     }
 
+    /** Signs in with the person's Nova account on Nova's page, then connects as connect() does. */
+    /** Resolves with why it did not work, undefined once connected, or null when the person closed Nova's window. */
+    async signInWithNova(settings: Settings): Promise<string | undefined | null> {
+        try {
+            useGateway(settings.baseUrl);
+            await novaAccount.signIn();
+        } catch (error) {
+            // Closing Nova's window is not an error worth showing.
+            if (error instanceof SignInEndedError && error.code === 'cancelled') return null;
+            return error instanceof Error ? error.message : String(error);
+        }
+        return this.connect(NOVA_ACCOUNT_KEY, settings);
+    }
+
     /**
-     * Checks a key against the Nova API and saves it, picking a default model that can use
-     * tools and see screenshots when the current one is missing.
+     * Checks a key (or the Nova sign-in, for NOVA_ACCOUNT_KEY) against the Nova API and saves it,
+     * picking a default model that can use tools and see screenshots when the current one is missing.
      */
     async connect(apiKey: string, settings: Settings): Promise<string | undefined> {
         try {
-            const client = new NovaAI({ apiKey, baseUrl: settings.baseUrl, fetch: (input, init) => fetch(input, init) });
+            const client = new NovaAI({ apiKey, baseUrl: settings.baseUrl, fetch: novaFetch(apiKey, settings.baseUrl) });
             const models = (await client.models.list()).data.filter((model) => model.enabled !== false);
             const usable = models.filter((model) => modelCapabilities(model).toolCalling);
             const current = models.find((model) => model.id === settings.model);
@@ -236,9 +251,12 @@ export class ChatSession {
                 ?? '';
             this.models = models;
             this.modelsError = undefined;
+            // A key replaces a Nova sign-in, and the other way round.
+            if (apiKey !== NOVA_ACCOUNT_KEY) await novaAccount.signOut();
             await saveSettings({ apiKey, model });
             return undefined;
         } catch (error) {
+            if (apiKey === NOVA_ACCOUNT_KEY) return error instanceof Error ? error.message : String(error);
             return error instanceof NovaAIError && (error.status === 401 || error.status === 403)
                 ? t.panel.notices.keyRejected
                 : t.panel.notices.unreachable(error instanceof Error ? error.message : String(error));
