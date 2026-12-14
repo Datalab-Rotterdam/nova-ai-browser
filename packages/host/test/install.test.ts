@@ -46,6 +46,7 @@ describe.skipIf(!supported)('install (startup auto mode)', () => {
         expect(manifest.path).toBe(join(home, '.nova-ai-browser', 'bin', 'nova-ai-browser-host'));
         expect(manifest.allowed_origins).toEqual([
             'chrome-extension://lnoimoijcjpcebjepmenoepmhbdgnipo/', // dev build
+            'chrome-extension://dkikgajpceiilkffjoofdimldenpkjmc/', // Chrome Web Store
             'chrome-extension://dpimibpmkeojokkelaeifadndbmakaik/' // Edge Add-ons
         ]);
         // Browsers that are not installed get nothing.

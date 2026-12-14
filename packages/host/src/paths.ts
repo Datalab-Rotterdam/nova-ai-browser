@@ -10,9 +10,11 @@ export const DEV_EXTENSION_ID = 'lnoimoijcjpcebjepmenoepmhbdgnipo';
 
 /**
  * IDs the stores assigned to the published extension (the store build has no key, so each store
- * picks its own). The Chrome Web Store ID goes here once it is known.
+ * picks its own).
  */
 export const STORE_EXTENSION_IDS = {
+    /** Chrome Web Store (Developer Dashboard, item ID). */
+    chrome: 'dkikgajpceiilkffjoofdimldenpkjmc',
     /** Microsoft Edge Add-ons (Partner Center, Extension identity, CRX ID). */
     edge: 'dpimibpmkeojokkelaeifadndbmakaik'
 } as const;
